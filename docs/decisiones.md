@@ -10513,6 +10513,33 @@ y el primer nivel. Lo apuntado con «Déjalas donde están» se sigue protegiend
 Cuatro pruebas nuevas en `humo.js`, calcadas de la captura, y dos antiguas puestas al día con su porqué.
 Spec, plan y verificación en `02-DOCS/wiki/sdd/` (`claves-en-tres-zonas`).
 
+## 210. La barra vuelve a la cuenta de Jose
+
+**Fecha:** 30 de noviembre de 2026 · **Estado:** hecho · **Vía rápida** `repo-en-minarkap`
+
+Jose: *«mueve el repo desde la org de Executive-Lab a mi cuenta personal minarkap»*. Trasladado ese día:
+`minarkap/executive-vscode-interfaz`, público, con sus releases, sus incidencias y sus PR abiertos.
+
+**Lo que se miró antes de moverlo, por lo que pasó en la 148** (un cambio de nombre dejó todas las
+barras sin ponerse al día):
+
+- Las barras ya puestas preguntan a `Executive-Lab/executive-vscode-interfaz`. GitHub contesta con un
+  **301** a las lecturas y con un **307** a los envíos, y el 307 conserva el envío y la clave: las
+  incidencias de «Algo va mal» siguen llegando. Comprobado ese día: la última release llega con su
+  paquete en `minarkap/…`, y un envío sin título llega al repositorio nuevo y GitHub lo rechaza por
+  el título (no se creó ninguna incidencia).
+- El paquete vale en las barras ya puestas: es el del repositorio de su release, y `minarkap` está en
+  `CUENTAS` desde el primer traslado (148).
+
+**Lo que cambia en la barra:** `REPO` pasa a `minarkap/executive-vscode-interfaz` y se suma a `SITIOS`,
+y los README enlazan ahí. Los nombres de antes se quedan en `SITIOS` por los enlaces guardados.
+
+**Lo que se pierde con el traslado:** el acceso de escritura de quien lo tenía por la organización. El
+repositorio es público, así que leer y bajar la barra sigue igual para todos.
+
+**Ojo:** si alguien crea en la organización un repositorio con el mismo nombre, la redirección de
+GitHub se rompe y las barras anteriores a la que lleve este cambio dejan de ponerse al día.
+
 ## 211. El modo sencillo deja a Claude en su vista enfocada
 
 **30-11-2026.** Jose: «el modo sencillo debe poner lo de modo focus para que no aparezcan cosas

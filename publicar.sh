@@ -70,6 +70,9 @@ npm run empaquetar --silent | grep DONE
 mkdir -p "$DESTINO"
 cp executive-lab.vsix "$DESTINO/executive-lab-$VERSION.vsix"
 
+# Las descargas enlazadas en las notas, para pulsar y bajar (Jose, 30-11-2026).
+BAJAR="https://github.com/minarkap/executive-vscode-interfaz/releases/download/v$VERSION"
+
 cat > "$DESTINO/NOTAS.md" <<NOTAS
 # Executive Lab $VERSION
 
@@ -81,7 +84,7 @@ Una sola pantalla sencilla sobre VS Code para trabajar con un arnés de IA.
 
 ## Instalar
 
-Descarga \`executive-lab-$VERSION.vsix\` y arrástralo a VS Code. O:
+Descarga [executive-lab-$VERSION.vsix]($BAJAR/executive-lab-$VERSION.vsix) y arrástralo a VS Code. O:
 
 \`\`\`bash
 code --install-extension executive-lab-$VERSION.vsix
@@ -91,8 +94,8 @@ code --install-extension executive-lab-$VERSION.vsix
 
 Para quien llega sin nada: pone VS Code, git, Claude Code o Codex y la barra, con los ajustes puestos. Pregunta una sola cosa, con qué asistente vas a trabajar, y deja un acceso directo que abre el editor con la barra.
 
-- **Mac:** \`ExecutiveLab-$VERSION.dmg\`. Ábrelo y haz doble clic en «Instalar Executive Lab».
-- **Windows:** \`ExecutiveLab-Setup-$VERSION.exe\`.
+- **Mac:** [ExecutiveLab-$VERSION.dmg]($BAJAR/ExecutiveLab-$VERSION.dmg). Ábrelo y haz doble clic en «Instalar Executive Lab».
+- **Windows:** [ExecutiveLab-Setup-$VERSION.exe]($BAJAR/ExecutiveLab-Setup-$VERSION.exe).
 
 Van **sin firmar**, así que la primera vez el ordenador pregunta:
 
@@ -101,8 +104,8 @@ Van **sin firmar**, así que la primera vez el ordenador pregunta:
 
 ## Hace falta
 
-- VS Code 1.98 o más nuevo, y Claude Code o Codex con cuenta de pago.
-- git. Si no está, el panel lo instala con un botón.
+- [VS Code](https://code.visualstudio.com/download) 1.98 o más nuevo, y [Claude Code](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code) o [Codex](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt) con cuenta de pago.
+- [git](https://git-scm.com/downloads). Si no está, el panel lo instala con un botón.
 
 No hace falta instalar Node: la barra usa el que lleva VS Code, y el arnés viaja en la extensión.
 

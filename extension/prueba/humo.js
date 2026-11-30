@@ -1978,7 +1978,7 @@ contraseña de entrar: es una llave aparte que se puede anular sin tocar la cuen
       };
       assert.deepEqual(await avisosM.mandar({ titulo: 'Un título', cuerpo: 'Un cuerpo' }, 'clave-de-prueba'),
         { ok: true, numero: 7, url: 'https://github.com/minarkap/executive-lab-interfaz/issues/7' });
-      assert.equal(pedidas[0].url, 'https://api.github.com/repos/Executive-Lab/executive-vscode-interfaz/issues');
+      assert.equal(pedidas[0].url, 'https://api.github.com/repos/minarkap/executive-vscode-interfaz/issues');
       assert.equal(pedidas[0].opciones.method, 'POST');
       assert.equal(pedidas[0].opciones.headers.Authorization, 'Bearer clave-de-prueba');
       assert.deepEqual(JSON.parse(pedidas[0].opciones.body), { title: 'Un título', body: 'Un cuerpo' }, 'le pone etiquetas o algo más');
@@ -18643,7 +18643,13 @@ exec git "$@"
     // Sin saber de qué repositorio es la release, solo vale un nombre de la lista.
     assert.equal(versionM.deUnaRelease(unPaquete(bytes, '0.51.0', { browser_download_url: 'https://github.com/Executive-Lab/la-barra/releases/download/v0.51.0/executive-lab-0.51.0.vsix' })).paquete, null,
       'sin la dirección de la release, se da por bueno un nombre que no está en la lista');
-    assert.equal(versionM.REPO, 'Executive-Lab/executive-vscode-interfaz', 'se sigue preguntando por el nombre viejo');
+    // Decisión 210: el repositorio vuelve a la cuenta de Jose. Las ya puestas preguntan
+    // a la organización y GitHub las manda aquí; esta, ya directamente.
+    assert.equal(versionM.REPO, 'minarkap/executive-vscode-interfaz', 'se pregunta por el sitio de antes del traslado');
+    const trasElTraslado = versionM.deUnaRelease(enUnSitio('minarkap/executive-vscode-interfaz'));
+    assert.ok(trasElTraslado.paquete && versionM.paqueteDeFiar(trasElTraslado.paquete, '0.51.0'), 'tras volver a la cuenta de Jose, no se pone');
+    assert.equal(versionM.deUnaRelease(enUnSitio('minarkap/executive-vscode-interfaz', 'minarkap/otro-repo')).paquete, null,
+      'en la cuenta de Jose, un paquete de otro repositorio vale');
     return 'el nombre de hoy y el próximo valen; el de un alumno, no';
   });
 
@@ -19036,7 +19042,7 @@ exec git "$@"
       for (let i = 0; i < 300 && !pedidas.length; i += 1) await new Promise((listo) => setTimeout(listo, 10));
       await new Promise((listo) => setTimeout(listo, 50));
       assert.equal(pedidas.length, 1, `una pregunta por aviso, o ninguna al pintar: ${pedidas.length}`);
-      assert.match(pedidas[0], /^https:\/\/api\.github\.com\/repos\/Executive-Lab\/executive-vscode-interfaz\/issues\?state=closed&since=/);
+      assert.match(pedidas[0], /^https:\/\/api\.github\.com\/repos\/minarkap\/executive-vscode-interfaz\/issues\?state=closed&since=/);
 
       // Una vez al día.
       await proveedor.refrescar(true);
