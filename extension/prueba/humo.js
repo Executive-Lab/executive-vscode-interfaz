@@ -22195,6 +22195,58 @@ exec git "$@"
     }
   });
 
+  await comprobar('211: «Modo sencillo» deja a Claude en su vista enfocada, en todas las ventanas, y el editor completo no se la quita', async () => {
+    // Jose (30-11-2026): «el modo sencillo debe poner lo de modo focus para que no
+    // aparezcan cosas técnicas». La 163 la pone una vez por ordenador y, si alguien
+    // la apaga, el botón no la devolvía. El editor solo la admite en los ajustes de
+    // usuario (ámbito de programa en Claude Code 2.1.332): vale para todas.
+    const proveedor = vscode.registrado.proveedor;
+    const { ajustes } = vscode.registrado;
+    const antes = {
+      global: { ...ajustes.global }, workspace: { ...ajustes.workspace }, extensiones: vscode.guion.extensionesInstaladas,
+      rechaza: vscode.guion.rechazaAjuste, enviar: proveedor.enviar, refrescar: proveedor.refrescar, eleccion: vscode.guion.eleccion,
+    };
+    const dichos = [];
+    proveedor.enviar = (m) => { if (m.tipo === 'aviso') dichos.push(m.texto); };
+    proveedor.refrescar = async () => {};
+    vscode.guion.eleccion = undefined;
+    vscode.guion.rechazaAjuste = (clave, objetivo) => (clave.startsWith('claudeCode.') && !vscode.guion.extensionesInstaladas.includes('anthropic.claude-code'))
+      || (clave === 'claudeCode.focusView' && objetivo === vscode.ConfigurationTarget.Workspace);
+    try {
+      // Con Claude y la vista apagada a mano: el clic la enciende, en los de usuario.
+      vscode.guion.extensionesInstaladas = ['anthropic.claude-code'];
+      ajustes.global['claudeCode.focusView'] = false;
+      await proveedor.modoSencillo();
+      assert.equal(ajustes.global['claudeCode.focusView'], true, 'el modo sencillo deja a Claude enseñando lo técnico');
+      assert.ok(!('claudeCode.focusView' in ajustes.workspace), 'la vista enfocada no cabe en una carpeta');
+      assert.match(dichos.at(-1), /Claude[^.]*todas tus ventanas/, 'no dice que lo de Claude vale para todas las ventanas');
+
+      // Ya puesta: no se repite lo de Claude.
+      await proveedor.modoSencillo();
+      assert.doesNotMatch(dichos.at(-1), /todas tus ventanas/, 'dice que la ha puesto cuando ya estaba');
+
+      // Ver el editor completo no la quita: cambiaría todas las ventanas.
+      await proveedor.verEditorCompleto();
+      assert.equal(ajustes.global['claudeCode.focusView'], true, 'el editor completo le quita a Claude la vista enfocada');
+
+      // Sin Claude: nada escrito y nada dicho de él.
+      delete ajustes.global['claudeCode.focusView'];
+      vscode.guion.extensionesInstaladas = [];
+      await proveedor.modoSencillo();
+      assert.ok(!('claudeCode.focusView' in ajustes.global), 'sin Claude se escribe su ajuste');
+      assert.doesNotMatch(dichos.at(-1), /Claude/, 'sin Claude se habla de él');
+      return 'apagada → encendida, en los de usuario · ya puesta, sin repetir · el editor completo no la quita · sin Claude, nada';
+    } finally {
+      ajustes.global = antes.global;
+      ajustes.workspace = antes.workspace;
+      vscode.guion.extensionesInstaladas = antes.extensiones;
+      vscode.guion.rechazaAjuste = antes.rechaza;
+      proveedor.enviar = antes.enviar;
+      proveedor.refrescar = antes.refrescar;
+      vscode.guion.eleccion = antes.eleccion;
+    }
+  });
+
   await comprobar('los recordatorios: a su hora con su botón, y la costumbre se propone como recordatorio (decisión 187)', async () => {
     // Decisión 144. El «cada lunes» vive en la habilidad (`cuando`, en cron), la
     // barra lo recuerda a su hora, y si ve la costumbre en los botones lo propone (P9, decisión 187).

@@ -4697,8 +4697,10 @@ ${cabecera}
   }
 
   async modoSencillo() {
-    const { mensaje } = await disfraz.volverAModoSencillo(this.contexto, this.salida);
-    this.enviar({ tipo: 'aviso', texto: mensaje });
+    const { ok, mensaje } = await disfraz.volverAModoSencillo(this.contexto, this.salida);
+    // Decisión 211: con Claude, su vista enfocada también.
+    const claude = ok ? await loDelEditor.enfocarAClaude(this.salida) : null;
+    this.enviar({ tipo: 'aviso', texto: claude === 'puesta' ? `${mensaje} ${loDelEditor.FRASE_ENFOCADA}` : mensaje });
     await this.refrescar(true);
     await disfraz.proponerReabrir('Para que se aplique, hay que cerrar y abrir esta ventana.');
   }

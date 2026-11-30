@@ -10512,3 +10512,20 @@ y el primer nivel. Lo apuntado con «Déjalas donde están» se sigue protegiend
 
 Cuatro pruebas nuevas en `humo.js`, calcadas de la captura, y dos antiguas puestas al día con su porqué.
 Spec, plan y verificación en `02-DOCS/wiki/sdd/` (`claves-en-tres-zonas`).
+
+## 211. El modo sencillo deja a Claude en su vista enfocada
+
+**30-11-2026.** Jose: «el modo sencillo debe poner lo de modo focus para que no aparezcan cosas
+técnicas». La 163 pone `claudeCode.focusView` una vez por ordenador, si falta. Si alguien la apaga,
+pulsar «Modo sencillo» no la devolvía.
+
+Ahora el clic en «Modo sencillo» (o el sí al montar) la pone a `true` si Claude está instalado,
+aunque estuviera apagada: el clic es suyo y pide justo eso. El editor solo la admite en los ajustes
+de usuario (ámbito de programa en Claude Code 2.1.332), así que vale para todas las ventanas, y el
+aviso lo dice. «Ver el editor completo» no la quita, porque cambiaría todas las ventanas. La vista
+sencilla de la carpeta sigue sin escribir nada en los de usuario: esto va aparte, en
+`lo-del-editor.js`, que ya escribe lo de Claude ahí.
+
+### Cómo se sabe
+
+Prueba «211: …» en `humo.js`: en rojo antes del código, en verde después.
