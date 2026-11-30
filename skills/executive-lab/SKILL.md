@@ -136,6 +136,23 @@ ya estaban guardadas en git, sácalas de las copias sin borrarlas —el `.gitign
 y `git rm --cached`— y recomienda cambiarlas donde se sacaron: es lo único que deja inservibles las
 que ya están en el historial.
 
+**Las tres zonas de RSC.** `01-TOOLS` es para operar: las claves que usáis tú y el asistente. Lo de un
+proyecto —una aplicación, una carpeta con su propio git, o una de primer o segundo nivel con
+manifiesto, como `03-PROYECTOS/<app>/`— es suyo: se lee y no se mueve. Lo demás es lo suelto. Así que:
+
+- **Una clave suelta que un proyecto ya tiene es una copia.** El panel te lo dice (««{proyecto}» ya la
+  tiene: esta es una copia»). No la lleves a `01-TOOLS` ni toques la del proyecto: mira qué lee la copia
+  y, si nada la lee de ahí, quita esa línea.
+- **No inventes herramientas.** Solo existe una si hay pruebas: su carpeta, el catálogo de RSC
+  (`providers.yaml`) o un nombre que es claramente una credencial de ese proveedor
+  (`PEXELS_API_KEY`). Un ajuste de una aplicación (`<APP>_ODOO_ACCESO=write`) no es un proveedor:
+  pregunta de quién es.
+- **Si te dice que están bien donde están**, recuérdale el botón «Déjalas donde están» de Conexiones:
+  lo apunta en la carpeta y el panel deja de avisar.
+- **«Que me ayude a ponerla»** te llega con un proyecto y las claves que le faltan. Lee sus reglas, dile
+  de dónde se saca cada una, pídele el valor y ponlo solo donde lo lee su código. Si el proyecto se
+  publica en una plataforma, dile que allí va en su panel.
+
 **Las credenciales que no son variables** —una cuenta de servicio de Google, un `.pem`, un `.p12`—
 son ficheros enteros, no líneas, y van a **`01-TOOLS/<HERRAMIENTA>/keys/`**, que la plantilla ya
 excluye de las copias. Tres cosas al moverlas:

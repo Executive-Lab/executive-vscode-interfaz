@@ -9165,10 +9165,14 @@ exec git "$@"
       assert.ok(porNombre.REPLICATE.claves.includes('REPLICATE_API_KEY'));
       assert.ok(!porNombre.PEXELS.existe, 'PEXELS no la tiene: por montar');
       assert.ok(porNombre.BUFFER, 'el prefijo del framework no tapa al proveedor');
-      assert.ok(porNombre.TELEGRAM && porNombre.DRIVE, 'y los demás salen por su prefijo');
+      assert.ok(porNombre.TELEGRAM, 'y los demás salen por su prefijo');
       assert.ok(hay.sinDueno.some((x) => x.nombre === 'PORT'), 'lo que no dice de quién es se pregunta');
       assert.ok(!Object.keys(porNombre).includes('PORT'));
-      assert.deepEqual(hay.porMontar.map((p) => p.herramienta).sort(), ['BUFFER', 'DRIVE', 'PEXELS', 'TELEGRAM'],
+      // Decisión 209: `DRIVE_FOLDER_ID` es el id de una carpeta, no una credencial, y
+      // RSC no conoce ningún proveedor DRIVE. Sin pruebas no se monta una herramienta
+      // (regla fija 1 de `harness`): se le pregunta al asistente.
+      assert.ok(!porNombre.DRIVE && hay.sinDueno.some((x) => x.nombre === 'DRIVE_FOLDER_ID'), 'un ajuste se toma por proveedor');
+      assert.deepEqual(hay.porMontar.map((p) => p.herramienta).sort(), ['BUFFER', 'PEXELS', 'TELEGRAM'],
         'las que existen por sus claves y no tienen carpeta');
       assert.match(hay.prompt, /01-TOOLS\/REPLICATE\/\.env, que ya existe/);
       assert.match(hay.prompt, /01-TOOLS\/PEXELS\/, que no existe/);
@@ -9215,7 +9219,7 @@ exec git "$@"
     } finally {
       vscode.guion.raiz = empresa;
     }
-    return 'raíz, carpeta y herramienta · 4 por montar · 1 puesta fuera de su sitio';
+    return 'raíz, carpeta y herramienta · 3 por montar · 1 puesta fuera de su sitio';
   });
 
   await comprobar('una credencial que es un fichero entero también tiene sitio', async () => {
@@ -10013,11 +10017,13 @@ exec git "$@"
       assert.match(pintado, /puedo equivocarme/, 'y se dice que puede estar mal');
       assert.match(hay.prompt, /manda lo que yo diga/, 'y el encargo le hace caso al alumno por encima del reparto');
       // Y la corrección cubre las dos formas de equivocarse: el dueño, y que
-      // estén bien donde están porque el proyecto las lee de ahí.
+      // estén bien donde están. Lo segundo tiene su botón desde la 209, que se
+      // apunta en la carpeta: el registro de decisiones no lo leía la barra.
       const corregir = (pintado.match(/prompt&quot;:&quot;La barra dice que tengo credenciales[^&]*/) || [])[0] || '';
       assert.ok(/otra herramienta distinta/.test(corregir), 'se puede decir que es de otra');
-      assert.ok(/bien donde están/.test(corregir), 'y que están bien donde están');
-      assert.ok(/registro de decisiones/.test(corregir), 'y entonces se apunta, para no repetir la conversación');
+      assert.ok(/Déjalas donde están/.test(corregir), 'y que están bien donde están, con el botón que se recuerda');
+      assert.ok(!/registro de decisiones/.test(corregir), 'se sigue apuntando donde la barra no lo lee');
+      assert.match(pintado, /Déjalas donde están/, 'la tarjeta no trae el botón');
     } finally {
       vscode.guion.raiz = empresa;
     }
@@ -31191,6 +31197,157 @@ exec git "$@"
       vscode.guion.raiz = antes.raiz;
       brujulaM.olvidar();
     }
+  });
+
+  // ── Las claves, en las tres zonas de RSC (decisión 209) ──────────────────
+  //
+  // Herramientas en 01-TOOLS, proyectos que se leen y no se tocan, y sueltas.
+  // El caso de la captura de Jose (30-11-2026): un arnés con `03-PROJECTS/<app>/`
+  // (su `package.json` y su `.env` con un ajuste suyo) y una copia de esa línea
+  // en el `.env` de la raíz. La barra decía «<APP> — por montar» y mandaba crear
+  // `01-TOOLS/<APP>` desde `_TEMPLATE`.
+  const montarTresZonas = () => {
+    const raiz = montar(fs.mkdtempSync(path.join(os.tmpdir(), 'tres-zonas-')));
+    const escribir = (rel, c) => { const f = path.join(raiz, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, c); };
+    escribir('03-PROJECTS/correo/package.json', '{"name":"correo"}\n');
+    escribir('03-PROJECTS/correo/.env', 'CORREO_ODOO_ACCESO=valor-de-la-app-xyz\n');
+    escribir('03-PROJECTS/correo/README.md', '# Correo\n');
+    escribir('.env', 'CORREO_ODOO_ACCESO=valor-de-la-raiz-xyz\n');
+    return { raiz, escribir };
+  };
+  const conRaiz = (raiz, hacer) => {
+    const antes = vscode.guion.raiz;
+    vscode.guion.raiz = raiz;
+    try { return hacer(cargar('sueltas')); } finally { vscode.guion.raiz = antes; }
+  };
+
+  await comprobar('209: la copia suelta de la clave de un proyecto se dice como copia, y no se inventa una herramienta', () => conRaiz(montarTresZonas().raiz, (s) => {
+    const hay = s.resumen();
+    assert.ok(hay, 'la copia de la raíz tiene que seguir saliendo: sobra ahí');
+    assert.equal(hay.claves, 1);
+    assert.deepEqual(hay.reparto, [], `se ha inventado una herramienta: ${JSON.stringify(hay.reparto)}`);
+    assert.deepEqual(hay.porMontar, [], 'sale «por montar»');
+    assert.deepEqual(hay.sinDueno, [], 'la tiene un proyecto: no es sin dueño');
+    assert.deepEqual(hay.copias.map((c) => [c.nombre, c.rel, c.claves]), [['correo', '03-PROJECTS/correo', ['CORREO_ODOO_ACCESO']]]);
+    // El encargo: el proyecto, comprobar antes de quitar, ni herramienta ni valores.
+    assert.match(hay.prompt, /03-PROJECTS\/correo/, 'el encargo no nombra el proyecto');
+    assert.match(hay.prompt, /copia/, 'el encargo no dice que es una copia');
+    assert.match(hay.prompt, /qué la lee|qué lo carga|qué las carga/, 'el encargo no pide mirar qué la lee antes de quitarla');
+    assert.ok(!/01-TOOLS\/CORREO/.test(hay.prompt), 'el encargo manda crear la herramienta');
+    assert.ok(!/_TEMPLATE/.test(hay.prompt), 'el encargo manda copiar la plantilla');
+    assert.ok(!/valor-de-la/.test(hay.prompt), 'un valor sale en el encargo');
+    // El proyecto de segundo nivel, sin git, sale como proyecto con sus claves, y no como suelta.
+    const proyectos = s.proyectosConClaves();
+    const correo = proyectos.find((p) => p.rel === '03-PROJECTS/correo');
+    assert.ok(correo, 'un proyecto de segundo nivel con manifiesto y sin git no sale');
+    assert.deepEqual(correo.puestas, ['CORREO_ODOO_ACCESO']);
+    assert.ok(!s.buscar().some((x) => x.donde.startsWith('03-PROJECTS/correo')), 'su .env cuenta como suelto');
+    return 'copia de «correo» · ni herramienta ni plantilla · sin valores';
+  }));
+
+  await comprobar('209: de quién es una clave suelta, en el orden de RSC: herramienta, proyecto, catálogo, prefijo con pruebas, o sin dueño', () => {
+    const { raiz, escribir } = montarTresZonas();
+    return conRaiz(raiz, (s) => {
+      const catalogo = s.catalogo();
+      assert.ok(catalogo.length > 50, `el catálogo de RSC no se lee: ${catalogo.length}`);
+      assert.deepEqual(catalogo.find((p) => p.id === 'TELEGRAM_BOT').envVars, ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID'], 'la lista en línea');
+      assert.ok(catalogo.find((p) => p.id === 'STRIPE').envVars.includes('STRIPE_WEBHOOK_SECRET'), 'la lista en bloque');
+      const sinNada = { proyectos: [], catalogo: [] };
+      // Un ajuste de una aplicación que ningún proyecto tiene: sin dueño, nunca por montar.
+      assert.equal(s.aQuien('CORREO_ODOO_ACCESO', [], sinNada).herramienta, null, 'un ajuste se toma por proveedor');
+      // La 104: una clave con cola de credencial sigue diciendo de quién es.
+      assert.deepEqual(s.aQuien('PEXELS_API_KEY', [], sinNada), { herramienta: 'PEXELS', existe: false, por: 'prefijo' });
+      // El catálogo manda sobre el prefijo: TELEGRAM_BOT_TOKEN es de TELEGRAM_BOT, no de TELEGRAM.
+      assert.equal(s.aQuien('TELEGRAM_BOT_TOKEN', [], { proyectos: [], catalogo }).herramienta, 'TELEGRAM_BOT');
+      assert.equal(s.aQuien('TELEGRAM_BOT_TOKEN', [], sinNada).herramienta, 'TELEGRAM', 'sin catálogo, el prefijo de siempre');
+      // Un prefijo del catálogo vale aunque la cola no suene a credencial.
+      assert.equal(s.aQuien('RESEND_REGION', [], { proyectos: [], catalogo }).herramienta, 'RESEND');
+      assert.equal(s.aQuien('RESEND_REGION', [], sinNada).herramienta, null);
+      // La herramienta que la espera gana al proyecto que también la tiene.
+      escribir('01-TOOLS/RESEND/.env.example', 'RESEND_API_KEY=\n');
+      escribir('03-PROJECTS/correo/.env', 'CORREO_ODOO_ACCESO=x\nRESEND_API_KEY=y\n');
+      escribir('.env', 'RESEND_API_KEY=z\n');
+      const hay = s.resumen();
+      assert.deepEqual(hay.reparto.map((g) => [g.herramienta, g.existe]), [['RESEND', true]], 'la herramienta que la espera no manda');
+      assert.deepEqual(hay.copias, [], 'se toma por copia lo que es de una herramienta');
+      return 'ajuste sin dueño · PEXELS por montar · catálogo · la herramienta manda';
+    });
+  });
+
+  await comprobar('209: «Déjalas donde están» se apunta en la carpeta, sin valores, y una clave nueva vuelve a contar', () => {
+    const { raiz, escribir } = montarTresZonas();
+    return conRaiz(raiz, (s) => {
+      fs.rmSync(path.join(raiz, '03-PROJECTS'), { recursive: true });
+      escribir('.env', 'MI_COSA_PROPIA=valor-propio-xyz\n');
+      assert.ok(s.resumen(), 'sin nada apuntado, la suelta sale');
+      const r = s.dejarDondeEstan();
+      assert.equal(r.ok, true, `no se ha apuntado: ${JSON.stringify(r)}`);
+      const fichero = path.join(raiz, '01-TOOLS', 'claves-en-su-sitio.json');
+      const apuntado = fs.readFileSync(fichero, 'utf8');
+      assert.deepEqual(JSON.parse(apuntado).ficheros, { '.env': ['MI_COSA_PROPIA'] });
+      assert.ok(!/valor-propio/.test(apuntado), 'un valor se ha apuntado');
+      assert.equal(s.resumen(), null, 'lo apuntado sigue contando');
+      // Lo que protege no cambia: sigue siendo una clave.
+      assert.ok(s.paraProteger().claves.some((c) => c.donde === '.env'), 'lo apuntado deja de protegerse');
+      escribir('.env', 'MI_COSA_PROPIA=valor-propio-xyz\nOTRA_NUEVA_KEY=abc\n');
+      const otra = s.resumen();
+      assert.equal(otra && otra.claves, 1, 'una clave nueva en ese fichero no vuelve a contar');
+      // Apuntar otra vez suma, no pisa.
+      s.dejarDondeEstan();
+      assert.deepEqual(JSON.parse(fs.readFileSync(fichero, 'utf8')).ficheros['.env'].sort(), ['MI_COSA_PROPIA', 'OTRA_NUEVA_KEY']);
+      // Un fichero apuntado roto no tumba nada: se cuenta como si no hubiera nada.
+      fs.writeFileSync(fichero, '{ roto');
+      assert.equal(s.resumen().claves, 2, 'con lo apuntado roto se calla el aviso');
+      // Sin poder escribir, se dice.
+      fs.rmSync(fichero);
+      fs.chmodSync(path.join(raiz, '01-TOOLS'), 0o555);
+      try {
+        if (process.platform !== 'win32' && process.getuid && process.getuid() !== 0) {
+          assert.equal(s.dejarDondeEstan().ok, false, 'sin poder escribir dice que sí');
+        }
+      } finally { fs.chmodSync(path.join(raiz, '01-TOOLS'), 0o755); }
+      // La extensión atiende el botón y el panel lo pinta.
+      const ext = fs.readFileSync(path.join(RAIZ, 'src', 'extension.js'), 'utf8');
+      assert.match(ext, /dejarClavesDondeEstan: \(\) => this\.dejarClavesDondeEstan\(\)/, 'la extensión no atiende el botón');
+      const panel = fs.readFileSync(path.join(RAIZ, 'media', 'panel.js'), 'utf8');
+      assert.match(panel, /etiqueta: 'Déjalas donde están'[\s\S]{0,200}tipo: 'dejarClavesDondeEstan'/, 'el panel no tiene el botón');
+      return 'apuntada sin valores · deja de contar · la nueva vuelve · sin escribir, se dice';
+    });
+  });
+
+  await comprobar('209: «De tus proyectos» en Conexiones, con lo que le falta a cada uno y «Que me ayude a ponerla»', () => {
+    const { raiz, escribir } = montarTresZonas();
+    escribir('03-PROJECTS/correo/.env.example', 'CORREO_ODOO_ACCESO=\nCORREO_SMTP_PASSWORD=\nCORREO_EXTRA=   # opcional\n');
+    const lista = conRaiz(raiz, (s) => s.clavesDeLosProyectos());
+    const correo = lista.find((p) => p.nombre === 'correo');
+    assert.ok(correo, `no sale el proyecto: ${JSON.stringify(lista)}`);
+    assert.equal(correo.puestas, 1);
+    assert.deepEqual(correo.faltan, ['CORREO_SMTP_PASSWORD'], 'la opcional cuenta como que falta, o falta la que sí');
+    assert.match(correo.prompt, /CORREO_SMTP_PASSWORD/);
+    assert.match(correo.prompt, /03-PROJECTS\/correo\/README\.md/, 'el encargo no manda leer sus reglas');
+    assert.ok(!/valor-de-la/.test(correo.prompt), 'un valor en el encargo');
+    assert.match(correo.prompt, /No imprimas/, 'no dice que no imprima valores');
+    // Un monorepo: el proyecto con git y su .env sale; uno sin claves, no.
+    const mono = conRaiz(montarMonorepo(), (s) => s.clavesDeLosProyectos());
+    assert.deepEqual(mono.map((p) => [p.nombre, p.puestas, p.faltan.length]), [['web-suelta', 1, 0]]);
+    // La pantalla.
+    const { montarPanel } = require('./panel-falso');
+    const panel = montarPanel();
+    const pintar = (deProyectos) => panel.mandar({ tipo: 'conexiones', proveedores: [], sueltas: null, enLasCopias: null, deProyectos });
+    const conFalta = pintar(lista);
+    const texto = conFalta.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    assert.match(texto, /De tus proyectos/);
+    assert.match(texto, /«correo»/);
+    assert.match(texto, /Que me ayude a ponerla/);
+    const bloque = conFalta.slice(conFalta.indexOf('De tus proyectos'));
+    assert.ok(!/class="circulo/.test(bloque), 'las claves de un proyecto llevan círculo: no se prueban');
+    const entero = pintar([{ ...correo, faltan: [], prompt: null }]);
+    assert.ok(!/Que me ayude a ponerla/.test(entero), 'un proyecto con todo trae el botón de faltar');
+    assert.match(entero.replace(/<[^>]+>/g, ' '), /«correo»/, 'un proyecto con todo no sale');
+    assert.ok(!/De tus proyectos/.test(pintar([])), 'sin proyectos sale el bloque vacío');
+    const ext = fs.readFileSync(path.join(RAIZ, 'src', 'extension.js'), 'utf8');
+    assert.match(ext, /deProyectos: sueltas\.clavesDeLosProyectos\(\)/, 'la extensión no lo manda');
+    return 'le falta una · botón con sus reglas · sin círculo · monorepo';
   });
 
   // --------------------------------------------- el wizard, de verdad

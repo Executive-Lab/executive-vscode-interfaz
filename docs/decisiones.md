@@ -10457,3 +10457,58 @@ estados, la propuesta de Jose más dos:
 
 El MCP se da por conectado porque está configurado y aprobado: la barra no puede probarlo. Si un
 servidor está puesto y no funciona, saldrá verde hasta que alguien lo note.
+
+## 209. Las claves, en las tres zonas de RSC
+
+**Fecha:** 30 de noviembre de 2026 · **Estado:** hecho en el código · **Cadena SDD en autopiloto** `claves-en-tres-zonas`
+
+Jose, con una captura: un arnés con forma de monorepo (`.rsc.json`, `01-TOOLS`, `02-DOCS` y un
+`03-PROJECTS/` con aplicaciones dentro). Una de ellas, con su `package.json` y su `.env`, lee un ajuste
+suyo, `<APP>_ODOO_ACCESO=write`, y en el `.env` de la raíz había una copia de esa línea. La barra decía
+*«Hay 1 clave fuera de sitio · <APP> — sin conexión todavía, por montar»*, y el encargo mandaba crear
+`01-TOOLS/<APP>` desde `_TEMPLATE`. Jose: *«los env que están dentro de proyectos sí están bien, no?»*,
+y después: *«tienes que seguir el esquema de RSC harness»*.
+
+**Lo que dice RSC** (`ericrisco/rsc-harness`, leído el 30-11): `01-TOOLS` es *«Operations, not
+runtime»*; lo de dentro de un proyecto se lee y nunca se mueve (regla fija 4 de `harness`); y *«No
+speculative tools»*: una herramienta solo existe si hay pruebas (regla fija 1). La barra se inventaba
+herramientas por el prefijo de cualquier `NOMBRE=valor`.
+
+### Lo que cambia
+
+1. **Tres zonas.** Herramientas (`01-TOOLS`), proyectos (se leen y no se tocan) y sueltas. Para las
+   claves, un proyecto es la raíz si es una aplicación (167), una carpeta de primer o segundo nivel con
+   su propio git (195) o con un manifiesto de `harness`. Lo último es nuevo: `03-PROJECTS/<app>/` sin
+   git propio. El apartado Proyectos (git, guardar, subir) sigue pidiendo git.
+2. **De quién es una suelta**, en este orden: la herramienta que la espera; el proyecto que la tiene
+   (es una **copia**); el catálogo de RSC (`providers.yaml` del arnés de la carpeta, o el que va dentro
+   de la barra); el prefijo de una herramienta que existe o de un proveedor del catálogo; el prefijo
+   seguido de algo que suena a credencial (`PEXELS_API_KEY`, la 104). Si no, **sin dueño**: se le
+   pregunta al asistente. Nunca «por montar».
+3. **Las copias** salen en la tarjeta (*«{proyecto}» ya la tiene: esta es una copia*), y el encargo pide
+   mirar qué la lee antes de quitarla, sin tocar la del proyecto.
+4. **«Déjalas donde están»**, en la tarjeta: apunta el fichero y los nombres (nunca valores) en
+   `01-TOOLS/claves-en-su-sitio.json`, que viaja con git, y la tarjeta deja de contarlas. Una clave nueva
+   en ese fichero sí vuelve a contar. Antes, «Esto no está bien» lo mandaba al registro de decisiones,
+   que la barra no lee, y volvía cada semana. «Esto no está bien» queda para el dueño equivocado.
+5. **«De tus proyectos»**, en Conexiones: por cada proyecto con claves o `.env.example`, cuántas tiene
+   puestas y cuántas le faltan (sin las `# opcional`, 208), con **Que me ayude a ponerla**: un encargo
+   que lee sus reglas primero, como los botones de Proyectos, y que no escribe nada dentro por su
+   cuenta. Sin círculo: no se prueban, y el círculo dice «conecta».
+
+### Lo que deja de pasar, a propósito
+
+`DRIVE_FOLDER_ID` suelto ya no sale «DRIVE, por montar»: es el id de una carpeta, no una credencial, y
+RSC no conoce un proveedor DRIVE. Sale sin dueño y se pregunta. Es la misma vara que ya usaban las
+ideas de la 152 para ofrecer «Conectar». Y la línea «Aquí ya había trabajo tuyo» no cuenta como claves
+sueltas lo que tiene prefijo y no es de nadie (`DEBUG_MODE`), igual que antes.
+
+### Lo que no cambia
+
+`paraProteger` (lo que no entra en una copia y se tapa) y `buscar()`: las sueltas siguen mirando la raíz
+y el primer nivel. Lo apuntado con «Déjalas donde están» se sigue protegiendo: sigue siendo una clave.
+
+### Cómo se sabe
+
+Cuatro pruebas nuevas en `humo.js`, calcadas de la captura, y dos antiguas puestas al día con su porqué.
+Spec, plan y verificación en `02-DOCS/wiki/sdd/` (`claves-en-tres-zonas`).

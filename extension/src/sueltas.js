@@ -97,6 +97,129 @@ const esUnaApp = (carpetaRelativa) => (Boolean(carpetaRelativa) && subproyectos.
 // acceso de la raíz siguen contando como hasta ahora (decisión 105).
 const laRaizEsUnaApp = () => esUnaApp('');
 
+// ── Las tres zonas de RSC (decisión 209) ─────────────────────────────────
+//
+// Jose, 30-11-2026: *«tienes que seguir el esquema de RSC harness»*. RSC reparte
+// las claves en tres sitios, y la barra solo distinguía dos:
+//
+//   herramientas  `01-TOOLS/<PROVEEDOR>/.env`: para operar, las del asistente.
+//   proyectos     lo de dentro de un proyecto: se lee para detectar y nunca se
+//                 mueve (`skills/harness`, regla fija 4). Es lo que lee su código.
+//   sueltas       lo demás: eso sí está fuera de sitio.
+//
+// Y su regla fija 1: *«No speculative tools»*. Una herramienta solo existe si
+// hay pruebas: su carpeta, el catálogo (`providers.yaml`) o un nombre que es
+// claramente una credencial de ese proveedor. Un ajuste de una aplicación,
+// `<APP>_ODOO_ACCESO=write`, no es un proveedor: la barra mandaba montar
+// `01-TOOLS/<APP>` desde `_TEMPLATE`, con una prueba de conexión imposible.
+
+// Los proyectos para las claves: la raíz si es una aplicación (167), los que
+// tienen su propio git (195) y las carpetas de primer o segundo nivel con un
+// manifiesto de `harness`. Lo último es lo nuevo: un arnés con
+// `03-PROJECTS/<app>/package.json` y sin git propio (la captura de la 209).
+const TOPE_DE_PROYECTOS = 30;
+const NO_ES_UN_PROYECTO = new Set(['node_modules', HERRAMIENTAS, '02-DOCS']);
+function carpetasDeProyecto(completa) {
+  try {
+    return lecturas.entradas(completa)
+      .filter((e) => e.isDirectory() && !e.name.startsWith('.') && !NO_ES_UN_PROYECTO.has(e.name) && subproyectos.nombreQueVale(e.name))
+      .map((e) => e.name)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+const conManifiesto = (rel) => DE_UNA_APP.some((f) => proyecto.existe(...(rel ? rel.split('/') : []), f));
+
+// Los `# opcional` de un `.env.example` (decisión 208): vacías, no faltan.
+function opcionalesDe(fichero) {
+  try {
+    if (fs.statSync(fichero).size > TOPE) return new Set();
+    return new Set(fs.readFileSync(fichero, 'utf8').split('\n')
+      .filter((l) => /#.*\b(opcional|optional)\b/i.test(l))
+      .map((l) => (l.match(PARECE_NOMBRE) || [])[1])
+      .filter(Boolean));
+  } catch {
+    return new Set();
+  }
+}
+
+function proyectosConClaves() {
+  const raiz = proyecto.raiz();
+  if (!raiz) return [];
+  const rels = [];
+  const sumar = (rel) => { if (!rels.includes(rel) && rels.length < TOPE_DE_PROYECTOS) rels.push(rel); };
+  if (laRaizEsUnaApp()) sumar('');
+  try { for (const p of subproyectos.cuales(raiz)) sumar(p.rel); } catch { /* sin git que mirar: se sigue */ }
+  for (const primera of carpetasDeProyecto(raiz)) {
+    if (rels.length >= TOPE_DE_PROYECTOS) break;
+    if (rels.includes(primera) || conManifiesto(primera)) { sumar(primera); continue; }
+    for (const segunda of carpetasDeProyecto(path.join(raiz, primera))) {
+      if (conManifiesto(`${primera}/${segunda}`)) sumar(`${primera}/${segunda}`);
+    }
+  }
+  return rels.map((rel) => {
+    const ficheros = ficherosDeClavesEn(rel);
+    const ejemplo = rel ? proyecto.ruta(...rel.split('/'), '.env.example') : proyecto.ruta('.env.example');
+    let paraLeer = [];
+    try { paraLeer = rel ? subproyectos.describir(raiz, rel).paraLeer : ['AGENTS.md', 'CLAUDE.md', 'README.md'].filter((f) => proyecto.existe(f)); } catch { /* sin reglas que leer */ }
+    return {
+      nombre: rel ? path.posix.basename(rel) : path.basename(raiz),
+      rel,
+      ficheros,
+      puestas: [...new Set(ficheros.flatMap((f) => nombresDeClaves(proyecto.ruta(...f.split('/')))))],
+      esperadas: ejemplo ? nombresEsperados(ejemplo) : [],
+      opcionales: ejemplo ? [...opcionalesDe(ejemplo)] : [],
+      paraLeer,
+    };
+  });
+}
+
+// El catálogo de proveedores de RSC: el del arnés de esta carpeta, y si no, el
+// que va dentro de la barra. Solo sus `id` y sus `env_vars`, leídos por líneas:
+// es un YAML con forma fija y no merece una dependencia.
+const CATALOGO = ['.rsc', 'skills', 'harness', 'references', 'providers.yaml'];
+const CATALOGO_DE_DENTRO = path.join(__dirname, '..', 'media', 'harness', 'node_modules', '@ericrisco', 'rsc', 'skills', 'harness', 'references', 'providers.yaml');
+const TOPE_DEL_CATALOGO = 2 * 1024 * 1024;
+const catalogoLeido = new Map();
+
+function leerCatalogo(fichero) {
+  const estado = fs.statSync(fichero);
+  if (!estado.isFile() || estado.size > TOPE_DEL_CATALOGO) return null;
+  const visto = catalogoLeido.get(fichero);
+  if (visto && visto.cuando === estado.mtimeMs) return visto.lista;
+  const lista = [];
+  let actual = null;
+  let enLaLista = false;
+  const comillas = (t) => t.trim().replace(/^["']|["']$/g, '');
+  for (const linea of fs.readFileSync(fichero, 'utf8').split('\n')) {
+    const id = linea.match(/^\s*-\s+id:\s*([A-Z0-9_]+)\s*$/);
+    if (id) { actual = { id: id[1], envVars: [] }; lista.push(actual); enLaLista = false; continue; }
+    if (!actual) continue;
+    const enLinea = linea.match(/^\s+env_vars:\s*\[(.*)\]\s*$/);
+    if (enLinea) { actual.envVars.push(...enLinea[1].split(',').map(comillas).filter(Boolean)); enLaLista = false; continue; }
+    if (/^\s+env_vars:\s*$/.test(linea)) { enLaLista = true; continue; }
+    if (enLaLista) {
+      const uno = linea.match(/^\s+-\s+(.+)$/);
+      if (uno) actual.envVars.push(comillas(uno[1]));
+      else enLaLista = false;
+    }
+  }
+  catalogoLeido.set(fichero, { cuando: estado.mtimeMs, lista });
+  return lista;
+}
+
+function catalogo() {
+  for (const fichero of [proyecto.ruta(...CATALOGO), CATALOGO_DE_DENTRO]) {
+    try {
+      const lista = fichero && leerCatalogo(fichero);
+      if (lista && lista.length) return lista;
+    } catch { /* sin catálogo aquí: el siguiente */ }
+  }
+  return [];
+}
+
 function lineasDe(fichero) {
   try {
     // Un .env de verdad no ocupa medio mega: si lo ocupa, no es un .env.
@@ -464,23 +587,55 @@ function prefijoDe(nombre) {
   return partes[i];
 }
 
-function aQuien(nombre, lasHerramientas = herramientas()) {
+// De quién es una clave suelta, en el orden de RSC (decisión 209):
+//   1. una herramienta la espera en su `.env.example`;
+//   2. un proyecto la tiene puesta: la suelta es una copia suya;
+//   3. el catálogo de RSC la nombra en sus detectores;
+//   4. su prefijo es el de una herramienta que ya existe o un proveedor del catálogo;
+//   5. su prefijo va seguido de algo que suena a credencial (`PEXELS_API_KEY`, la 104);
+//   6. si no, sin dueño: se le pregunta al asistente. Nunca «por montar».
+// Sin `catalogo`, se lee el de la carpeta; con `[]`, se reparte sin él.
+function aQuien(nombre, lasHerramientas = herramientas(), { proyectos = [], catalogo: delCatalogo } = {}) {
   const duena = lasHerramientas.find((h) => h.esperadas.includes(nombre));
   if (duena) return { herramienta: duena.id, existe: true, por: 'la espera' };
+  const suyo = proyectos.find((p) => p.puestas.includes(nombre));
+  if (suyo) return { herramienta: null, existe: false, por: 'proyecto', proyecto: suyo };
+  const lista = Array.isArray(delCatalogo) ? delCatalogo : catalogo();
+  const comoHerramienta = (id, por) => {
+    const misma = lasHerramientas.find((h) => normal(h.id) === normal(id));
+    return { herramienta: misma ? misma.id : id, existe: Boolean(misma), por };
+  };
+  const detectado = lista.find((p) => p.envVars.includes(nombre));
+  if (detectado) return comoHerramienta(detectado.id, 'catálogo');
   const prefijo = prefijoDe(nombre);
   if (!prefijo) return { herramienta: null, existe: false, por: 'sin dueño' };
-  const misma = lasHerramientas.find((h) => normal(h.id) === normal(prefijo));
-  return { herramienta: misma ? misma.id : prefijo, existe: Boolean(misma), por: 'prefijo' };
+  if (lasHerramientas.some((h) => normal(h.id) === normal(prefijo))) return comoHerramienta(prefijo, 'prefijo');
+  const conocido = lista.find((p) => normal(p.id) === normal(prefijo));
+  if (conocido) return comoHerramienta(conocido.id, 'prefijo');
+  const cola = nombre.slice(nombre.indexOf(`${prefijo}_`) + prefijo.length + 1);
+  if (SUENA_A_SECRETO.test(cola)) return { herramienta: prefijo, existe: false, por: 'prefijo' };
+  return { herramienta: null, existe: false, por: 'sin dueño' };
 }
 
 // Las claves sueltas, agrupadas por la herramienta a la que van. Las que ya
-// existen primero; luego las que habría que montar; lo sin dueño, aparte.
-function reparto(sitios = buscar(), lasHerramientas = herramientas()) {
+// existen primero; luego las que habría que montar; lo sin dueño, aparte; y las
+// copias de lo que ya tiene un proyecto, por proyecto. Sin `proyectos` no se
+// buscan copias: «Conectar algo nuevo» reparte también las de las aplicaciones,
+// que dicen qué programas se usan, y ahí cada una sería copia de sí misma.
+function reparto(sitios = buscar(), lasHerramientas = herramientas(), { proyectos = [], catalogo: delCatalogo = catalogo() } = {}) {
   const grupos = new Map();
   const sinDueno = [];
+  const copias = new Map();
   for (const sitio of sitios) {
     for (const nombre of sitio.nombres) {
-      const a = aQuien(nombre, lasHerramientas);
+      const a = aQuien(nombre, lasHerramientas, { proyectos, catalogo: delCatalogo });
+      if (a.proyecto) {
+        const copia = copias.get(a.proyecto.rel) || { nombre: a.proyecto.nombre, rel: a.proyecto.rel, ficheros: a.proyecto.ficheros, claves: [], donde: [] };
+        if (!copia.claves.includes(nombre)) copia.claves.push(nombre);
+        if (!copia.donde.includes(sitio.donde)) copia.donde.push(sitio.donde);
+        copias.set(a.proyecto.rel, copia);
+        continue;
+      }
       if (!a.herramienta) {
         if (!sinDueno.some((x) => x.nombre === nombre)) sinDueno.push({ nombre, donde: sitio.donde });
         continue;
@@ -492,7 +647,7 @@ function reparto(sitios = buscar(), lasHerramientas = herramientas()) {
     }
   }
   const lista = [...grupos.values()].sort((x, y) => Number(y.existe) - Number(x.existe) || x.herramienta.localeCompare(y.herramienta));
-  return { grupos: lista, sinDueno };
+  return { grupos: lista, sinDueno, copias: [...copias.values()] };
 }
 
 // Dónde está un fichero, dicho para quien no va a abrirlo.
@@ -590,15 +745,24 @@ const yLasDemas = (lista, pintar, queSon) => (lista.length > CABEN_EN_EL_ENCARGO
     `- Y ${lista.length - CABEN_EN_EL_ENCARGO} ${queSon} más, en esos mismos ficheros: mismo criterio, míralas tú.`]
   : lista.map(pintar));
 
-function encargo(sitios, { grupos, sinDueno }, subidas, ficheros = []) {
+function encargo(sitios, { grupos, sinDueno, copias = [] }, subidas, ficheros = []) {
   // Puede no haber ni una clave suelta y sí un fichero de acceso tirado. Abrir
   // con «hay 0 claves guardadas fuera de su sitio, en: .» era exactamente eso,
   // y se lo estaba mandando al asistente (lo pilló `review`).
   const lineas = sitios.length ? [
     `En esta carpeta hay ${sitios.reduce((t, s) => t + s.cuantas, 0)} claves guardadas fuera de su sitio, en: ${rutas(sitios.map((s) => s.donde))}. `
-      + `El sitio de una clave es 01-TOOLS/<HERRAMIENTA>/.env, por el protocolo de harness: una carpeta por proveedor, con su .env, su .env.example, su CREDENTIALS.md y su prueba de conexión.`,
-    '',
-    'Reparto que sale por el nombre de cada clave:',
+      + `El sitio de una clave es 01-TOOLS/<HERRAMIENTA>/.env, por el protocolo de harness: una carpeta por proveedor, con su .env, su .env.example, su CREDENTIALS.md y su prueba de conexión. `
+      + 'Lo de dentro de un proyecto es suyo: se lee y no se mueve.',
+    // Las copias de lo que ya tiene un proyecto (decisión 209): no van a ninguna
+    // herramienta. El proyecto las lee de su carpeta; la suelta sobra, si nada la
+    // lee de ahí.
+    ...(copias.length ? [
+      '',
+      'Copias de claves que un proyecto ya tiene en su sitio:',
+      ...yLasDemas(copias, (c) => `- ${c.claves.join(', ')} (${rutas(c.donde)}): el proyecto «${limpio.etiqueta(c.nombre, 100)}» ya la${c.claves.length === 1 ? '' : 's'} tiene en ${rutas(c.ficheros)}, que es suyo y no se toca. `
+        + `Mira qué la lee en ${rutas(c.donde)} (scripts, dotenv, docker-compose): si nada la lee de ahí, quita esa línea de la copia; si algo la lee, dímelo antes de tocar nada.`, 'proyectos'),
+    ] : []),
+    ...(grupos.length || sinDueno.length ? ['', 'Reparto que sale por el nombre de cada clave:'] : []),
     ...yLasDemas(grupos, (g) => (g.existe
       ? `- ${g.claves.join(', ')} (${rutas(g.donde)}) → 01-TOOLS/${g.herramienta}/.env, que ya existe${g.claves.length === 1 ? ' y la espera' : ''}.`
       : `- ${g.claves.join(', ')} (${rutas(g.donde)}) → 01-TOOLS/${g.herramienta}/, que no existe: créala desde 01-TOOLS/_TEMPLATE, con su .env.example, su CREDENTIALS.md (dónde se saca cada una) y su prueba de conexión.`), 'herramientas'),
@@ -621,7 +785,8 @@ function encargo(sitios, { grupos, sinDueno }, subidas, ficheros = []) {
       'No abras ni me pegues el contenido de ninguno: con saber cuál es y a dónde va, basta.',
     ] : []),
     '',
-    'Qué tiene que quedar: cada clave en el .env de su herramienta y solo ahí, los .env.example con los nombres, y cada herramienta con su prueba de conexión pasando.',
+    'Qué tiene que quedar: cada clave en el .env de su herramienta y solo ahí, los .env.example con los nombres, y cada herramienta con su prueba de conexión pasando. '
+      + 'Las de un proyecto, solo en el proyecto.',
     '',
     'Qué no se toca: no imprimas ni me pegues ningún valor de clave. No borres el fichero viejo si algo del proyecto lo lee todavía: mira primero qué lo carga (scripts, dotenv, docker-compose) y adapta eso, o deja el fichero viejo cargando desde el nuevo. No reescribas el historial de git.',
     '',
@@ -641,7 +806,7 @@ function encargo(sitios, { grupos, sinDueno }, subidas, ficheros = []) {
 // Un resumen para la pantalla, sin nombrar ficheros ni valores.
 function resumen() {
   const lasHerramientas = herramientas();
-  const sitios = buscar();
+  const sitios = sinLasApuntadas(buscar());
   const deAcceso = ficherosDeAcceso(lasHerramientas);
   if (!sitios.length && !deAcceso.length) return null;
 
@@ -649,7 +814,7 @@ function resumen() {
   // `credentials.json` en el historial es la credencial que más daño hace ahí,
   // porque una cuenta de servicio no caduca (A6, hueco que encontró `analyze`).
   const subidas = estanSubidas([...sitios, ...deAcceso.map((f) => ({ donde: f.donde }))]);
-  const { grupos, sinDueno } = reparto(sitios, lasHerramientas);
+  const { grupos, sinDueno, copias } = reparto(sitios, lasHerramientas, { proyectos: sitios.length ? proyectosConClaves() : [] });
   return {
     sitios: sitios.length,
     ficheros: sitios.map((s) => s.donde),
@@ -671,8 +836,99 @@ function resumen() {
         .filter((f) => f.herramienta && !f.existe && !grupos.some((g) => g.herramienta === f.herramienta))
         .map((f) => ({ herramienta: f.herramienta, claves: 0, conFichero: true })),
     ],
-    prompt: encargo(sitios, { grupos, sinDueno }, subidas, deAcceso),
+    // Las copias de lo que ya tiene un proyecto (decisión 209), por proyecto.
+    copias: copias.map((c) => ({ nombre: c.nombre, rel: c.rel, claves: c.claves })),
+    prompt: encargo(sitios, { grupos, sinDueno, copias }, subidas, deAcceso),
   };
+}
+
+// ── «Déjalas donde están» (decisión 209) ─────────────────────────────────
+//
+// Antes, «Esto no está bien» le pedía al asistente apuntarlo en el registro de
+// decisiones, que la barra no lee: la semana siguiente volvía el aviso. Y «Ahora
+// no» calla una semana y solo en ese ordenador. Jose: en la carpeta, para todos.
+// Se apuntan el fichero y los nombres, nunca los valores, en `01-TOOLS/`, que
+// viaja con git. Una clave nueva en ese fichero sí vuelve a contar.
+const APUNTADAS = [HERRAMIENTAS, 'claves-en-su-sitio.json'];
+const QUE_ES_ESTO = 'Claves que están bien donde están: la barra de Executive Lab no las cuenta como fuera de sitio. '
+  + 'Solo nombres, nunca valores. Lo escribe el botón «Déjalas donde están»; para que vuelva a avisar, quita la línea.'; // diccionario: interno
+
+function apuntadas() {
+  try {
+    const fichero = proyecto.ruta(...APUNTADAS);
+    if (!fichero || fs.statSync(fichero).size > TOPE) return {};
+    const leido = JSON.parse(fs.readFileSync(fichero, 'utf8'));
+    const ficheros = leido && typeof leido.ficheros === 'object' && !Array.isArray(leido.ficheros) ? leido.ficheros : {};
+    const validas = {};
+    for (const [donde, nombres] of Object.entries(ficheros)) {
+      if (Array.isArray(nombres)) validas[donde] = nombres.filter((n) => typeof n === 'string');
+    }
+    return validas;
+  } catch {
+    return {};
+  }
+}
+
+function sinLasApuntadas(sitios) {
+  const yaDichas = apuntadas();
+  return sitios.map((s) => {
+    const fuera = yaDichas[s.donde] || [];
+    const nombres = s.nombres.filter((n) => !fuera.includes(n));
+    return nombres.length === s.nombres.length ? s : { ...s, nombres, cuantas: nombres.length, secretos: nombres.some((n) => SUENA_A_SECRETO.test(n)) };
+  }).filter((s) => s.nombres.length);
+}
+
+function dejarDondeEstan() {
+  try {
+    const fichero = proyecto.ruta(...APUNTADAS);
+    if (!fichero) return { ok: false, motivo: 'sin carpeta' }; // diccionario: interno
+    const ficheros = apuntadas();
+    let cuantas = 0;
+    for (const sitio of sinLasApuntadas(buscar())) {
+      ficheros[sitio.donde] = [...new Set([...(ficheros[sitio.donde] || []), ...sitio.nombres])].sort();
+      cuantas += sitio.nombres.length;
+    }
+    fs.mkdirSync(path.dirname(fichero), { recursive: true });
+    const temporal = `${fichero}.${process.pid}.tmp`;
+    fs.writeFileSync(temporal, `${JSON.stringify({ _: QUE_ES_ESTO, ficheros }, null, 2)}\n`);
+    fs.renameSync(temporal, fichero);
+    return { ok: true, cuantas };
+  } catch (error) {
+    return { ok: false, motivo: error.message };
+  }
+}
+
+// ── «De tus proyectos» (decisión 209) ────────────────────────────────────
+//
+// Las claves de cada proyecto, en Conexiones. Se leen y no se tocan: ni se
+// mueven, ni se prueban (RSC no les da prueba de conexión, y el círculo de la
+// 208 quiere decir «conecta»). Lo que le falta a uno, según su `.env.example`,
+// trae «Que me ayude a ponerla»: un encargo que lee sus reglas antes, como los
+// botones de Proyectos (195). La barra no escribe nada dentro de un proyecto.
+function clavesDeLosProyectos() {
+  try {
+    return proyectosConClaves()
+      .filter((p) => p.puestas.length || p.esperadas.length)
+      .map((p) => {
+        const faltan = p.esperadas.filter((n) => !p.puestas.includes(n) && !p.opcionales.includes(n));
+        return { nombre: p.nombre, rel: p.rel, puestas: p.puestas.length, faltan, prompt: faltan.length ? encargoDeProyecto(p, faltan) : null };
+      });
+  } catch {
+    return [];
+  }
+}
+
+function encargoDeProyecto(p, faltan) {
+  const nombre = limpio.etiqueta(p.nombre, 100);
+  const donde = p.rel ? ruta(p.rel) : 'la carpeta principal';
+  return [
+    `Al proyecto «${nombre}» (${donde}) le ${faltan.length === 1 ? 'falta 1 clave' : `faltan ${faltan.length} claves`} que pide su .env.example: ${faltan.slice(0, CABEN_EN_EL_ENCARGO).join(', ')}${faltan.length > CABEN_EN_EL_ENCARGO ? ', y alguna más' : ''}.`,
+    p.paraLeer.length ? `Antes de nada, lee sus reglas: ${rutas(p.paraLeer)}.` : 'Antes de nada, mira cómo arranca y de dónde lee sus claves.',
+    'Ayúdame a ponerlas: dime de dónde se saca cada una, en la página de su proveedor, y pídeme el valor. '
+      + 'Ponlo solo en el fichero del que lo lee su código, que suele ser su .env, y no toques nada más del proyecto: lo de dentro de un proyecto es suyo.',
+    'Si el proyecto se publica en una plataforma (Vercel, Coolify, Netlify…), dime que allí la clave se pone en su panel: este fichero es solo para este ordenador.',
+    'No imprimas ni me pegues ningún valor de clave.',
+  ].join('\n\n');
 }
 
 // ── Las de una aplicación que ya están en las copias ─────────────────────
@@ -720,6 +976,8 @@ module.exports = {
   deLasAppsEnLasCopias, ponerConfianza, rutas, estanSubidas,
   buscar, resumen, reparto, aQuien, prefijoDe, herramientas, enCristiano, enElOrdenador, nombresDeClaves, nombresEsperados,
   ficherosDeAcceso, tieneSuFichero, queEs, paraProteger, DE_UNA_APP,
+  // Las tres zonas de RSC (decisión 209).
+  proyectosConClaves, catalogo, dejarDondeEstan, clavesDeLosProyectos,
   // Para no ofrecer «Conectar» a lo que no es un programa (decisión 152).
   SUENA_A_SECRETO,
 };

@@ -1735,6 +1735,7 @@ ${cabecera}
       crearCarpeta: () => arrancar.crearUnaCarpetaDentro(os.homedir(), this.salida),
       abrirAsistente: () => puente.abrirConversacion(),
       ahoraNo: () => this.ahoraNo(mensaje.id),
+      dejarClavesDondeEstan: () => this.dejarClavesDondeEstan(),
       entendidoLoQueParece: () => this.entendidoLoQueParece(),
       verLaCopiaDelMontaje: () => this.verLaCopiaDelMontaje(),
       aprenderCapacidad: () => this.aprenderCapacidad(mensaje.capacidad, mensaje.nombre),
@@ -2235,7 +2236,21 @@ ${cabecera}
       // Las de una aplicación están en su sitio, pero si ya se guardaron en git
       // viajan con cada copia: eso se dice aparte (decisión 135).
       enLasCopias: sueltas.deLasAppsEnLasCopias(),
+      // Las claves de cada proyecto: se leen y no se tocan (decisión 209).
+      deProyectos: sueltas.clavesDeLosProyectos(),
     });
+  }
+
+  // «Déjalas donde están» (decisión 209): se apunta en la carpeta, para todos
+  // los que la abren, y se repinta donde se esté. Si no se puede escribir, se
+  // dice: callar el aviso sin haberlo apuntado sería un fallo silencioso (P3).
+  dejarClavesDondeEstan() {
+    const hecho = sueltas.dejarDondeEstan();
+    if (!hecho.ok) {
+      this.salida.appendLine(`[claves] no se pudo apuntar: ${hecho.motivo}`); // diccionario: interno
+      return this.enviar({ tipo: 'aviso', texto: 'No he podido apuntarlo en la carpeta. Prueba otra vez, y si sigue igual pídeselo al asistente.' });
+    }
+    return this.donde && this.donde.tipo === 'conexiones' ? this.verConexiones() : this.refrescar(true);
   }
 
   // «Conectar algo nuevo» (decisión 167): qué programa, en el propio editor, con

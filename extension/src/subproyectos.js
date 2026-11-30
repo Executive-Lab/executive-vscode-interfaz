@@ -330,5 +330,5 @@ function enPantalla(p) {
 }
 
 module.exports = {
-  cuales, tieneSuGit, comoEsta, comoEstan, olvidar, leerElEstado, enPantalla, nombreQueVale, LOS_REGISTROS, esDeUnRegistro, TOPE,
+  cuales, describir, tieneSuGit, comoEsta, comoEstan, olvidar, leerElEstado, enPantalla, nombreQueVale, LOS_REGISTROS, esDeUnRegistro, TOPE,
 };
