@@ -22235,13 +22235,38 @@ exec git "$@"
       await proveedor.verEditorCompleto();
       assert.equal(ajustes.global['claudeCode.focusView'], true, 'el editor completo le quita a Claude la vista enfocada');
 
+      // El aviso no se contradice: lo de la carpeta es solo esta ventana y lo de Claude, la excepción.
+      ajustes.global['claudeCode.focusView'] = false;
+      await proveedor.modoSencillo();
+      assert.match(dichos.at(-1), /Las demás siguen igual\. Lo de Claude, en cambio, vale para todas tus ventanas/, 'el aviso dice «las demás siguen igual» y luego «todas tus ventanas» sin decir que Claude es la excepción');
+
+      // Si el editor no la deja escribir, no se dice que está puesta.
+      ajustes.global['claudeCode.focusView'] = false;
+      const rechazaba = vscode.guion.rechazaAjuste;
+      vscode.guion.rechazaAjuste = (clave, objetivo) => rechazaba(clave, objetivo) || clave === 'claudeCode.focusView';
+      await proveedor.modoSencillo();
+      vscode.guion.rechazaAjuste = rechazaba;
+      assert.equal(ajustes.global['claudeCode.focusView'], false);
+      assert.doesNotMatch(dichos.at(-1), /Claude/, 'dice que Claude está enfocado sin haberlo podido escribir');
+
+      // Sin carpeta abierta, el modo sencillo no se pone, y Claude tampoco se toca.
+      const raiz = vscode.guion.raiz;
+      vscode.guion.raiz = null;
+      try {
+        await proveedor.modoSencillo();
+      } finally {
+        vscode.guion.raiz = raiz;
+      }
+      assert.equal(ajustes.global['claudeCode.focusView'], false, 'sin carpeta se escribe en los ajustes de usuario');
+      assert.doesNotMatch(dichos.at(-1), /Claude/);
+
       // Sin Claude: nada escrito y nada dicho de él.
       delete ajustes.global['claudeCode.focusView'];
       vscode.guion.extensionesInstaladas = [];
       await proveedor.modoSencillo();
       assert.ok(!('claudeCode.focusView' in ajustes.global), 'sin Claude se escribe su ajuste');
       assert.doesNotMatch(dichos.at(-1), /Claude/, 'sin Claude se habla de él');
-      return 'apagada → encendida, en los de usuario · ya puesta, sin repetir · el editor completo no la quita · sin Claude, nada';
+      return 'apagada → encendida, en los de usuario · ya puesta, sin repetir · el editor completo no la quita · el aviso no se contradice · si no se puede escribir, no lo dice · sin carpeta ni sin Claude, nada';
     } finally {
       ajustes.global = antes.global;
       ajustes.workspace = antes.workspace;
