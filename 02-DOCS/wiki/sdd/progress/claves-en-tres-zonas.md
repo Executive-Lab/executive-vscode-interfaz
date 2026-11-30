@@ -23,6 +23,6 @@ status: in-progress
 
 - **review-after** — la referencia de «Qué resultado obtiene» se escribió sin persona que la aprobara
   (autopiloto). Jose la confirma al ver la pantalla.
-- **review-after** — el revisor de nivel 1 no se lanzó sin el sí de Jose.
+- **hecho** — revisor de nivel 1 ejecutado con el sí de Jose; cinco hallazgos arreglados, uno aceptado (más de 30 proyectos).
 - **review-after** — `DRIVE_FOLDER_ID` suelto deja de salir «por montar»: cambio de comportamiento a
   propósito; Jose lo confirma.

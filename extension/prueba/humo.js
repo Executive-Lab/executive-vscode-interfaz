@@ -31315,6 +31315,71 @@ exec git "$@"
     });
   });
 
+  await comprobar('209: lo que trajo la revisión: DATABASE_URL, opcional encima, raíz que es aplicación, primer nivel, prefijo de herramienta, orden, la copia en pantalla y el aviso si no se apunta', async () => {
+    const sinNada = { proyectos: [], catalogo: [] };
+    const { raiz, escribir } = montarTresZonas();
+    const { montarPanel } = require('./panel-falso');
+    // La copia se ve en la tarjeta, con el resumen de verdad.
+    const hay = conRaiz(raiz, (s) => s.resumen());
+    const texto = montarPanel().mandar({ tipo: 'conexiones', proveedores: [], sueltas: hay, enLasCopias: null, deProyectos: [] })
+      .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    assert.match(texto, /«correo» ya la tiene: esta es una copia/, 'la copia no sale en la tarjeta');
+    // Con solo un fichero de acceso, «Déjalas donde están» no haría nada: no sale.
+    const soloFichero = montarPanel().mandar({ tipo: 'conexiones', proveedores: [], enLasCopias: null,
+      sueltas: { ...hay, claves: 0, copias: [], reparto: [], sinDueno: [], ficherosDeAcceso: [{ herramienta: null, queEs: 'Una cuenta de servicio' }] } });
+    assert.ok(!/📌/.test(soloFichero) && !/Lo apunto en la carpeta/.test(soloFichero), 'el botón sale sin claves que apuntar');
+    conRaiz(raiz, (s) => {
+      const catalogo = s.catalogo();
+      // `DATABASE_URL` sale en tres proveedores del catálogo: no se elige uno al azar.
+      assert.equal(s.aQuien('DATABASE_URL', [], { proyectos: [], catalogo }).herramienta, null, 'DATABASE_URL se inventa una herramienta');
+      // El prefijo de una herramienta que ya existe, aunque no la espere.
+      assert.deepEqual(s.aQuien('HOLDED_REGION', [{ id: 'HOLDED', esperadas: [] }], sinNada), { herramienta: 'HOLDED', existe: true, por: 'prefijo' });
+      // El proyecto va antes que el catálogo.
+      escribir('03-PROJECTS/correo/.env', 'CORREO_ODOO_ACCESO=x\nRESEND_API_KEY=y\n');
+      escribir('.env', 'RESEND_API_KEY=z\n');
+      const r = s.resumen();
+      assert.deepEqual(r.copias.map((c) => c.claves), [['RESEND_API_KEY']], 'el catálogo gana al proyecto');
+      assert.deepEqual(r.reparto, []);
+      // «# opcional» en la línea de encima también cuenta (208).
+      escribir('03-PROJECTS/correo/.env.example', '# opcional\nCORREO_EXTRA=\nCORREO_OTRA=\n');
+      const correo = s.clavesDeLosProyectos().find((p) => p.nombre === 'correo');
+      assert.deepEqual(correo.faltan, ['CORREO_OTRA'], 'la opcional de la línea de encima cuenta como que falta');
+      assert.match(correo.prompt, /Vercel/, 'no dice lo de la plataforma');
+      assert.match(correo.prompt, /en su panel/);
+      // Una carpeta de primer nivel con manifiesto y sin git es un proyecto.
+      escribir('web/package.json', '{}');
+      escribir('web/.env', 'WEB_COSA=1\n');
+      assert.ok(s.proyectosConClaves().some((p) => p.rel === 'web'), 'el primer nivel con manifiesto no es un proyecto');
+    });
+    // La raíz que es una aplicación es un proyecto.
+    const app = montar(fs.mkdtempSync(path.join(os.tmpdir(), 'raiz-app-')));
+    fs.writeFileSync(path.join(app, 'package.json'), '{}');
+    fs.writeFileSync(path.join(app, '.env'), 'APP_SECRET_KEY=1\n');
+    const deLaRaiz = conRaiz(app, (s) => s.clavesDeLosProyectos());
+    assert.ok(deLaRaiz.some((p) => p.rel === '' && p.puestas === 1), `la raíz que es aplicación no sale: ${JSON.stringify(deLaRaiz)}`);
+    // Si no se puede apuntar, la extensión lo dice (P3), y no repinta como si nada.
+    if (process.platform !== 'win32' && process.getuid && process.getuid() !== 0) {
+      const proveedor = vscode.registrado.proveedor;
+      const antes = { raiz: vscode.guion.raiz, enviar: proveedor.enviar, refrescar: proveedor.refrescar };
+      const enviados = [];
+      let repintado = false;
+      proveedor.enviar = (m) => enviados.push(m);
+      proveedor.refrescar = async () => { repintado = true; };
+      vscode.guion.raiz = raiz;
+      fs.chmodSync(path.join(raiz, '01-TOOLS'), 0o555);
+      try {
+        await proveedor.dejarClavesDondeEstan();
+        assert.ok(enviados.some((m) => m.tipo === 'aviso' && /No he podido apuntarlo/.test(m.texto)), 'sin poder escribir no se dice');
+        assert.equal(repintado, false, 'sin poder escribir se repinta como si se hubiera apuntado');
+      } finally {
+        fs.chmodSync(path.join(raiz, '01-TOOLS'), 0o755);
+        Object.assign(proveedor, { enviar: antes.enviar, refrescar: antes.refrescar });
+        vscode.guion.raiz = antes.raiz;
+      }
+    }
+    return 'DATABASE_URL sin dueño · opcional encima · raíz y primer nivel · orden · copia en pantalla · aviso';
+  });
+
   await comprobar('209: «De tus proyectos» en Conexiones, con lo que le falta a cada uno y «Que me ayude a ponerla»', () => {
     const { raiz, escribir } = montarTresZonas();
     escribir('03-PROJECTS/correo/.env.example', 'CORREO_ODOO_ACCESO=\nCORREO_SMTP_PASSWORD=\nCORREO_EXTRA=   # opcional\n');

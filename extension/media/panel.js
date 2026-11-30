@@ -2775,8 +2775,10 @@ function pantallaConexiones({ proveedores, sueltas, enLasCopias = null, mcp = []
       ${/* Que estén bien donde están es otra respuesta, y la da quien sabe por
             qué están ahí. Se apunta en la carpeta, para todos, y la barra deja
             de contarlas; una clave nueva en ese fichero vuelve a contar (209). */''}
-      ${boton({ etiqueta: 'Déjalas donde están', icono: '📌', pequeno: true, accion: { tipo: 'dejarClavesDondeEstan' } })}
-      <p class="pista">Lo apunto en la carpeta y no vuelvo a avisar de estas.</p>
+      ${/* Solo con claves: los ficheros de acceso no se apuntan, y con solo
+            ellos el botón no haría nada (revisión de la 209). */''}
+      ${sueltas.claves ? `${boton({ etiqueta: 'Déjalas donde están', icono: '📌', pequeno: true, accion: { tipo: 'dejarClavesDondeEstan' } })}
+      <p class="pista">Lo apunto en la carpeta y no vuelvo a avisar de estas.</p>` : ''}
       ${/* Esto lo he deducido yo del nombre de cada clave, y puedo haberme
             equivocado. Decirlo y dar la salida es la diferencia entre una
             barra que se equivoca y una que además no te deja corregirla. */''}

@@ -118,6 +118,10 @@ const laRaizEsUnaApp = () => esUnaApp('');
 // manifiesto de `harness`. Lo último es lo nuevo: un arnés con
 // `03-PROJECTS/<app>/package.json` y sin git propio (la captura de la 209).
 const TOPE_DE_PROYECTOS = 30;
+// Y un tope de carpetas de segundo nivel miradas: el de arriba limita lo que
+// sale, no lo que se lee, y esto corre en los repintados (188). Con cien carpetas
+// de trescientas cada una, la revisión de la 209 midió 1,4 s sin él.
+const TOPE_DE_CARPETAS = 600;
 const NO_ES_UN_PROYECTO = new Set(['node_modules', HERRAMIENTAS, '02-DOCS']);
 function carpetasDeProyecto(completa) {
   try {
@@ -132,14 +136,13 @@ function carpetasDeProyecto(completa) {
 
 const conManifiesto = (rel) => DE_UNA_APP.some((f) => proyecto.existe(...(rel ? rel.split('/') : []), f));
 
-// Los `# opcional` de un `.env.example` (decisión 208): vacías, no faltan.
+// Los `# opcional` de un `.env.example` (decisión 208), con la misma regla que
+// las conexiones: en su línea o en la de comentario de justo encima. Se pide
+// cuando se usa: `conexiones` pide a su vez este módulo (revisión de la 209).
 function opcionalesDe(fichero) {
   try {
     if (fs.statSync(fichero).size > TOPE) return new Set();
-    return new Set(fs.readFileSync(fichero, 'utf8').split('\n')
-      .filter((l) => /#.*\b(opcional|optional)\b/i.test(l))
-      .map((l) => (l.match(PARECE_NOMBRE) || [])[1])
-      .filter(Boolean));
+    return require('./conexiones').opcionalesDe(fichero);
   } catch {
     return new Set();
   }
@@ -152,10 +155,13 @@ function proyectosConClaves() {
   const sumar = (rel) => { if (!rels.includes(rel) && rels.length < TOPE_DE_PROYECTOS) rels.push(rel); };
   if (laRaizEsUnaApp()) sumar('');
   try { for (const p of subproyectos.cuales(raiz)) sumar(p.rel); } catch { /* sin git que mirar: se sigue */ }
+  let miradas = 0;
   for (const primera of carpetasDeProyecto(raiz)) {
-    if (rels.length >= TOPE_DE_PROYECTOS) break;
+    if (rels.length >= TOPE_DE_PROYECTOS || miradas >= TOPE_DE_CARPETAS) break;
     if (rels.includes(primera) || conManifiesto(primera)) { sumar(primera); continue; }
     for (const segunda of carpetasDeProyecto(path.join(raiz, primera))) {
+      if (miradas >= TOPE_DE_CARPETAS) break;
+      miradas += 1;
       if (conManifiesto(`${primera}/${segunda}`)) sumar(`${primera}/${segunda}`);
     }
   }
@@ -605,8 +611,11 @@ function aQuien(nombre, lasHerramientas = herramientas(), { proyectos = [], cata
     const misma = lasHerramientas.find((h) => normal(h.id) === normal(id));
     return { herramienta: misma ? misma.id : id, existe: Boolean(misma), por };
   };
-  const detectado = lista.find((p) => p.envVars.includes(nombre));
-  if (detectado) return comoHerramienta(detectado.id, 'catálogo');
+  // Solo si el catálogo le da un dueño, y el nombre dice de quién es:
+  // `DATABASE_URL` sale en tres proveedores, y elegir el primero era inventarse
+  // una herramienta al azar (revisión de la 209).
+  const detectados = lista.filter((p) => p.envVars.includes(nombre));
+  if (detectados.length === 1 && !SIN_DUENO.test(nombre)) return comoHerramienta(detectados[0].id, 'catálogo');
   const prefijo = prefijoDe(nombre);
   if (!prefijo) return { herramienta: null, existe: false, por: 'sin dueño' };
   if (lasHerramientas.some((h) => normal(h.id) === normal(prefijo))) return comoHerramienta(prefijo, 'prefijo');
@@ -837,7 +846,7 @@ function resumen() {
         .map((f) => ({ herramienta: f.herramienta, claves: 0, conFichero: true })),
     ],
     // Las copias de lo que ya tiene un proyecto (decisión 209), por proyecto.
-    copias: copias.map((c) => ({ nombre: c.nombre, rel: c.rel, claves: c.claves })),
+    copias: copias.map((c) => ({ nombre: limpio.etiqueta(c.nombre, 100), rel: c.rel, claves: c.claves })),
     prompt: encargo(sitios, { grupos, sinDueno, copias }, subidas, deAcceso),
   };
 }
@@ -911,7 +920,7 @@ function clavesDeLosProyectos() {
       .filter((p) => p.puestas.length || p.esperadas.length)
       .map((p) => {
         const faltan = p.esperadas.filter((n) => !p.puestas.includes(n) && !p.opcionales.includes(n));
-        return { nombre: p.nombre, rel: p.rel, puestas: p.puestas.length, faltan, prompt: faltan.length ? encargoDeProyecto(p, faltan) : null };
+        return { nombre: limpio.etiqueta(p.nombre, 100), rel: p.rel, puestas: p.puestas.length, faltan, prompt: faltan.length ? encargoDeProyecto(p, faltan) : null };
       });
   } catch {
     return [];

@@ -22,7 +22,9 @@ verdict: pasa, con la revisión independiente pendiente
 | `npx @ericrisco/rsc risk` | nivel 1: un revisor, sin aprobación humana obligatoria |
 | `npx @ericrisco/rsc spec gate` | pasa |
 | Pantalla de Conexiones pintada con el panel falso (el caso de la captura) | «· «correo» ya la tiene: esta es una copia», Que las ordene, Déjalas donde están, Esto no está bien, «De tus proyectos» con «Que me ayude a ponerla» y sin círculo |
-| Revisor con el contexto limpio (nivel 1) | **no ejecutado**: Jose pide no lanzar revisores sin su sí; pendiente |
+| Revisor con el contexto limpio (nivel 1) | ejecutado con el sí de Jose. Seis hallazgos: cinco arreglados (dueño del catálogo solo si es único, `# opcional` en la línea de arriba, tope de 600 carpetas, el botón solo con claves, nombres limpios) y uno aceptado (más de 30 proyectos) |
+| Prueba nueva «209: lo que trajo la revisión…» | en rojo antes del arreglo, en verde después |
+| `node extension/prueba/humo.js` tras la revisión | 608 pasadas; 3 fallaron por correr dos baterías a la vez y pasan solas (`HUMO_SOLO`) |
 | VS Code de verdad (`probar-en-vscode`) | no ejecutado |
 
 ## Criterio por criterio
@@ -33,6 +35,7 @@ verdict: pasa, con la revisión independiente pendiente
 | 3, 4, 5, 6 | `209: de quién es una clave suelta, en el orden de RSC…` |
 | 7 | `209: «Déjalas donde están» se apunta en la carpeta…` |
 | 9, 10 | `209: «De tus proyectos» en Conexiones…` |
+| 3, 7, 9 (hallazgos de la revisión) | `209: lo que trajo la revisión…` |
 | 11 | `comprobar-diccionario.js` |
 
 ## Pruebas antiguas puestas al día, con su porqué
