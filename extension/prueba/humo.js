@@ -20906,6 +20906,89 @@ exec git "$@"
     }
   });
 
+  await comprobar('208: el círculo de cada conexión dice lo que se sabe de verdad, en seis estados', () => {
+    // Jose, 30-11: «en n8n yo tenía mcp y api key. Si dejas api key vacía parece que
+    // falta algo pero en realidad ya conecta». Una clave vacía ya no gana a la prueba.
+    const { estado } = cargar('estado-de-conexion');
+    const base = { etiqueta: 'n8n', faltan: 0, faltanOpcionales: 0, puestas: 2, conFichero: 0, fueraDeSitio: 0, aMedioHacer: false, pideFichero: false };
+    const ok = { ok: true, cuando: 'hoy' };
+    const casos = [
+      ['vacia', { ...base, puestas: 0, faltan: 2 }],
+      ['vacia', { ...base, aMedioHacer: true }],
+      ['falla', { ...base, prueba: { ok: false, mensaje: 'La clave no vale.' } }],
+      ['falla', { ...base, puestas: 1, faltan: 1 }],
+      ['falla', { ...base, prueba: ok, caduca: { caducada: true, texto: 'caducó' } }],
+      ['sinProbar', { ...base }],
+      ['sinProbar', { ...base, puestas: 1, faltanOpcionales: 1 }],
+      ['mirar', { ...base, prueba: { ...ok, puedeEscribir: true } }],
+      ['mirar', { ...base, prueba: ok, caduca: { texto: 'caduca el viernes' } }],
+      ['mirar', { ...base, prueba: ok, fueraDeSitio: 1 }],
+      // El caso de Jose: la prueba dice que conecta y una clave sigue vacía.
+      ['leFalta', { ...base, puestas: 1, faltan: 1, prueba: ok }],
+      ['leFalta', { ...base, puestas: 1, faltanOpcionales: 1, prueba: ok }],
+      ['entera', { ...base, prueba: ok }],
+    ];
+    for (const [quiero, p] of casos) assert.equal(estado(p).cual, quiero, `${JSON.stringify(p)} → ${estado(p).cual}, no ${quiero}`);
+    // Por MCP: sin nada en el .env y conectada por un asistente, conecta; sin aprobar, no.
+    const mcp = [{ nombre: 'n8n', herramienta: 'n8n' }];
+    assert.equal(estado({ ...base, puestas: 0, faltan: 1 }, { servidores: mcp }).cual, 'leFalta', 'el MCP no cuenta como que conecta');
+    assert.equal(estado({ ...base }, { servidores: mcp }).cual, 'entera');
+    assert.equal(estado({ ...base, puestas: 0, faltan: 1 }, { servidores: [{ ...mcp[0], sinAprobar: true }] }).cual, 'vacia', 'un MCP sin aprobar cuenta como que conecta');
+    assert.equal(estado({ ...base }, { servidores: [{ nombre: 'otro', herramienta: 'Holded' }] }).cual, 'sinProbar', 'el MCP de otra herramienta cuenta');
+    // Color y forma, distintos en los seis.
+    const vistas = new Set(['vacia', 'falla', 'sinProbar', 'mirar', 'leFalta', 'entera'].map((c) => {
+      const e = casos.find(([q]) => q === c);
+      const r = estado(e[1]);
+      return `${r.color}-${r.relleno}`;
+    }));
+    assert.equal(vistas.size, 6, 'dos estados se ven igual');
+    return `${casos.length + 4} casos`;
+  });
+
+  await comprobar('208: una clave con «opcional» en el .env.example no cuenta como que falta', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'opcionales-'));
+    const ejemplo = path.join(dir, '.env.example');
+    fs.writeFileSync(ejemplo, [
+      'N8N_URL=',
+      'N8N_API_KEY=  # opcional: para leer las ejecuciones',
+      '# Optional, para el webhook',
+      'N8N_WEBHOOK=',
+      '# La de siempre',
+      'N8N_TOKEN=',
+      'N8N_PASS="a # opcional"',
+    ].join('\n'));
+    const { opcionalesDe } = cargar('conexiones');
+    const halladas = [...opcionalesDe(ejemplo)].sort();
+    assert.deepEqual(halladas, ['N8N_API_KEY', 'N8N_WEBHOOK'], `salen ${halladas.join(', ')}`);
+    assert.equal(opcionalesDe(path.join(dir, 'no-existe')).size, 0);
+    return halladas.join(' y ');
+  });
+
+  await comprobar('208: la lista de conexiones pinta el círculo y la frase desde el estado', () => {
+    const panel = fs.readFileSync(path.join(RAIZ, 'media', 'panel.js'), 'utf8');
+    const lista = panel.slice(panel.indexOf('function pantallaConexiones'), panel.indexOf('const CONECTAR_ALGO_NUEVO'));
+    assert.match(lista, /icono: circuloDeConexion\(p\.estado\)/, 'el icono no sale del estado');
+    assert.match(lista, /etiqueta: etiquetaDeConexion\(p\)/, 'la frase no sale del estado');
+    assert.ok(!/p\.faltan \? '○'/.test(panel), 'queda la cadena vieja, donde una clave vacía ganaba a la prueba');
+    const css = fs.readFileSync(path.join(RAIZ, 'media', 'panel.css'), 'utf8');
+    for (const c of ['rojo', 'verde', 'naranja', 'gris']) assert.match(css, new RegExp(`\\.circulo\\.${c}\\b`), `sin color ${c}`);
+    const ext = fs.readFileSync(path.join(RAIZ, 'src', 'extension.js'), 'utf8');
+    assert.match(ext, /estadoDeConexion\.estado\(conLoSabido, \{ servidores: deMcp\.servidores \}\)/, 'la extensión no le pasa el MCP');
+    return 'círculo, frase, colores y MCP';
+  });
+
+  await comprobar('208: en la pantalla de una conexión, la clave opcional vacía tampoco falta', () => {
+    const fuente = fs.readFileSync(path.join(RAIZ, 'src', 'conexiones.js'), 'utf8');
+    const deClaves = fuente.slice(fuente.indexOf('function claves('), fuente.indexOf('function claves(') + 4000);
+    assert.match(deClaves, /opcional: opcionales\.has\(clave\)/, 'claves() no dice cuál es opcional');
+    const panel = fs.readFileSync(path.join(RAIZ, 'media', 'panel.js'), 'utf8');
+    assert.match(panel, /const falta = \(c\) => !c\.puesta && !c\.opcional;/);
+    assert.match(panel, /const faltaAlguna = claves\.some\(falta\)/, 'la guía seguiría pidiendo la opcional');
+    assert.ok(!/claves\.some\(\(c\) => !c\.puesta\)/.test(panel), 'queda una cuenta que trata la opcional como que falta');
+    assert.match(panel, /Opcional: conecta igual sin ella/);
+    return 'claves(), guía y texto';
+  });
+
   await comprobar('206: al montar se puede elegir trabajar con los dos, Claude y Codex', async () => {
     // Jose, 25-11: «que se puedan añadir los dos agentes. Tanto Claude como Codex en el
     // onboarding». Con uno puesto se pregunta si se pone también el otro; con los dos,
@@ -22896,7 +22979,7 @@ exec git "$@"
       assert.equal(enLaLista.prueba.puedeEscribir, true);
       const laLista = panel.mandar(ultimo('conexiones'));
       assert.match(laLista, /Contabilidad — conecta, pero puede cambiar y borrar/);
-      assert.match(laLista, /◐/, 'en la lista sale como conectada del todo');
+      assert.match(laLista, /class="circulo naranja relleno"/, 'en la lista sale como conectada del todo (decisión 208: naranja, conecta pero hay algo que mirar)');
       // Si se fue mientras se probaba, al volver a su pantalla la pregunta sigue ahí.
       await proveedor.manejar({ tipo: 'verConexion', proveedor: 'Contabilidad' });
       aviso = ultimo('conexion').aviso;
@@ -23029,7 +23112,7 @@ exec git "$@"
       await proveedor.manejar({ tipo: 'verConexiones' });
       html = panel.mandar(ultimo('conexiones'));
       assert.match(html, new RegExp(`Agenda — caduca ${elDia(pronto)}`));
-      assert.match(html, /◐/);
+      assert.match(html, /class="circulo naranja relleno"/); // decisión 208: el ◐ pasa a naranja
       vscode.guion.eleccion = 'Ver la conexión';
       vscode.registrado.ejecutados.length = 0;
       await proveedor.mirarLosRecordatorios();
@@ -23052,7 +23135,7 @@ exec git "$@"
       await proveedor.manejar({ tipo: 'verConexiones' });
       html = panel.mandar(ultimo('conexiones'));
       assert.match(html, new RegExp(`Agenda — caducó ${elDia(ayer)}`));
-      assert.match(html, /✕/);
+      assert.match(html, /class="circulo rojo relleno"/); // decisión 208: el ✕ pasa a rojo relleno
 
       // «Cambiar» con una clave que no vale: se olvida lo apuntado, y no se pregunta
       // hasta que una prueba diga que vale (decisión 167).

@@ -20,6 +20,7 @@ const identidad = require('./identidad');
 const puente = require('./puente');
 const acciones = require('./acciones');
 const conexiones = require('./conexiones');
+const estadoDeConexion = require('./estado-de-conexion');
 const mcp = require('./mcp');
 const informatico = require('./informatico');
 // La guía para sacar la clave, en PDF (decisión 159). `guia` a secas ya es el paso de la guía de la barra.
@@ -2223,7 +2224,11 @@ ${cabecera}
       mcp: deMcp.servidores,
       mcpNoLeido: deMcp.noLeidos,
       // Cada una, con cómo fue su última prueba, si sus claves no han cambiado.
-      proveedores: lista.map((p) => ({ ...p, prueba: this.laUltimaPrueba(p.id), caduca: this.loQueCaduca(p.id) })),
+      // Y su círculo, con lo que se sabe de verdad: la prueba y el MCP (decisión 208).
+      proveedores: lista.map((p) => {
+        const conLoSabido = { ...p, prueba: this.laUltimaPrueba(p.id), caduca: this.loQueCaduca(p.id) };
+        return { ...conLoSabido, estado: estadoDeConexion.estado(conLoSabido, { servidores: deMcp.servidores }) };
+      }),
       // Si el arnés se montó sobre un proyecto que ya existía, puede haber
       // claves guardadas donde estuvieran. Aquí no se leen: se avisa.
       sueltas: sueltas.resumen(),

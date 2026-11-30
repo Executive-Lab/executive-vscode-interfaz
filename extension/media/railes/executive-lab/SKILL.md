@@ -146,6 +146,10 @@ excluye de las copias. Tres cosas al moverlas:
   que con una clave normal: lo único que la inutiliza es revocarla en Google.
 - **Una herramienta puede autenticarse solo con el fichero**, con el `.env` vacío. Eso no es estar
   a medias: no le inventes claves que no pide.
+- **Una clave que no hace falta para conectar se marca como opcional** en el `.env.example`, con
+  `# opcional` al final de su línea y para qué sirve (`N8N_API_KEY=  # opcional: para leer las
+  ejecuciones`). El panel no la cuenta como que falta. Una herramienta que ya conecta por MCP también
+  está conectada: lo que añade la clave, dilo en esa misma línea.
 
 Sigue el protocolo de `harness`: `cp -r 01-TOOLS/_TEMPLATE 01-TOOLS/<NOMBRE>` y completa
 `.env.example` y `test_connection.sh`. Y además **cinco cosas que el panel enseña tal cual**, así que
