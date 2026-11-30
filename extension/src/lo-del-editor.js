@@ -111,6 +111,7 @@ async function enfocarAClaude(salida) {
   }
 }
 
-const FRASE_ENFOCADA = 'Y Claude ya te enseña solo lo que le pides y lo que te contesta, en todas tus ventanas.';
+// Va detrás de «Las demás siguen igual»: lo de Claude es la excepción, y se dice.
+const FRASE_ENFOCADA = 'Lo de Claude, en cambio, vale para todas tus ventanas: ya te enseña solo lo que le pides y lo que te contesta.';
 
 module.exports = { carpetaDeUsuario, conQuienes, ponerLoQueFalta, laFrase, enfocarAClaude, FRASE_ENFOCADA };
