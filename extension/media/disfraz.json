@@ -12,8 +12,16 @@
   "breadcrumbs.enabled": false,
   "editor.minimap.enabled": false,
   "editor.lineNumbers": "off",
+  "editor.wordWrap": "on",
   "problems.visibility": false,
   "terminal.integrated.hideOnStartup": "always",
+  "files.autoSave": "afterDelay",
+  "explorer.compactFolders": false,
+  "workbench.tree.indent": 16,
+  "workbench.editor.empty.hint": "hidden",
+  "workbench.editorAssociations": {
+    "*.md": "vscode.markdown.preview.editor"
+  },
   "git.openRepositoryInParentFolders": "never",
   "git.decorations.enabled": false,
   "git.enableStatusBarSync": false,

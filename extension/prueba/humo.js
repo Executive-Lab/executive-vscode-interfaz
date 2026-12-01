@@ -21994,7 +21994,7 @@ exec git "$@"
     };
     for (const asistente of ['claude', 'codex', 'losDos']) {
       const bien = await probarEn(asistente);
-      assert.match(bien.editor, /^✓ .*(11|8) claves/, `probar.sh, con ${asistente} bien puesto: ${bien.editor}\n${bien.todo}`);
+      assert.match(bien.editor, /^✓ .*(13|10) claves/, `probar.sh, con ${asistente} bien puesto: ${bien.editor}\n${bien.todo}`);
       assert.match(bien.piezas, /^✓/, `${asistente}: ${bien.piezas}`);
       assert.match(bien.remoto, asistente === 'codex' ? /^·/ : /^✓/, `${asistente}: ${bien.remoto}`);
     }
@@ -22198,6 +22198,63 @@ exec git "$@"
       vscode.guion.extensionesInstaladas = antes.extensiones;
       vscode.guion.rechazaAjuste = antes.rechaza;
       proveedor.avisoPendiente = antes.aviso;
+    }
+  });
+
+  await comprobar('212: el instalador deja el modo sencillo de serie: toda carpeta sale en sencillo, «Ver el editor completo» lo apaga en esa, y la barra sola sigue preguntando', async () => {
+    // Jose (01-12-2026): «debe venir en modo sencillo por defecto el instalador […]
+    // y ya si quieres tú le das a ver el editor completo».
+    const ade = require(path.join(RAIZ, '..', 'instalador', 'comun', 'ajustes-del-editor.js'));
+    const delInstalador = ade.queToca(['claude'], { delEditor: true });
+    assert.equal(delInstalador[disfraz.CLAVE_INTERRUPTOR], true, 'el instalador no deja el interruptor encendido en los de usuario');
+    assert.equal(delInstalador['chat.disableAIFeatures'], true, 'el instalador deja el chat de Copilot al lado de Claude');
+    assert.equal(ade.queToca(['codex'], { delEditor: true })[disfraz.CLAVE_INTERRUPTOR], true, 'con Codex solo no sale en sencillo');
+    for (const clave of [disfraz.CLAVE_INTERRUPTOR, 'chat.disableAIFeatures']) {
+      assert.ok(!(clave in ade.queToca(['claude', 'codex'])), `la barra sola pone ${clave}: es del instalador`);
+      assert.ok(!ade.DE_LA_BARRA.includes(clave), `${clave} está entre lo que la barra puede poner`);
+    }
+
+    // Lo nuevo del modo sencillo, pensado para quien no programa.
+    const enLaCarpeta = JSON.parse(fs.readFileSync(path.join(RAIZ, 'media', 'disfraz.json'), 'utf8'));
+    assert.deepEqual(enLaCarpeta['workbench.editorAssociations'], { '*.md': 'vscode.markdown.preview.editor' }, 'los documentos no se abren ya leídos');
+    assert.equal(enLaCarpeta['editor.wordWrap'], 'on', 'un texto largo se sale por la derecha');
+    assert.equal(enLaCarpeta['files.autoSave'], 'afterDelay', 'lo escrito se pierde si no pulsa guardar');
+    assert.equal(enLaCarpeta['explorer.compactFolders'], false, 'el árbol junta carpetas en una línea');
+    assert.equal(enLaCarpeta['workbench.tree.indent'], 16);
+    assert.equal(enLaCarpeta['workbench.editor.empty.hint'], 'hidden', 'el editor vacío invita a hablar con Copilot');
+
+    // Con el interruptor en los de usuario, como lo deja el instalador.
+    const salida = vscode.window.createOutputChannel();
+    const { ajustes } = vscode.registrado;
+    const antes = { global: { ...ajustes.global }, workspace: { ...ajustes.workspace }, estado: contexto.globalState.get('disfraz'), eleccion: vscode.guion.eleccion };
+    try {
+      ajustes.global = { [disfraz.CLAVE_INTERRUPTOR]: true };
+      ajustes.workspace = {};
+      await contexto.globalState.update('disfraz', undefined);
+      assert.equal(disfraz.quiereVistaSencilla(), true);
+      const hecho = await disfraz.aplicar(contexto, salida);
+      assert.ok(hecho.aplicadas > 20, `una carpeta nueva no sale en sencillo: ${hecho.aplicadas} ajustes`);
+      assert.equal(ajustes.workspace['files.autoSave'], 'afterDelay');
+      assert.ok(!(disfraz.CLAVE_INTERRUPTOR in ajustes.workspace), 'se escribe el interruptor en la carpeta cuando ya venía de los de usuario');
+
+      // Ya en sencillo: al montar no se pregunta.
+      const mensajes = vscode.registrado.mensajes.length;
+      vscode.guion.eleccion = undefined;
+      await vscode.registrado.proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      assert.ok(!vscode.registrado.mensajes.slice(mensajes).some((m) => /vista sencilla/.test(m)), 'pregunta por la vista sencilla cuando ya sale de serie');
+
+      // «Ver el editor completo» la apaga en esta carpeta, y los de usuario no se tocan.
+      const completo = await disfraz.verEditorCompleto(contexto, salida);
+      assert.equal(completo.ok, true, completo.mensaje);
+      assert.equal(disfraz.quiereVistaSencilla(), false, 'el editor completo no gana al interruptor de los de usuario');
+      assert.equal(ajustes.global[disfraz.CLAVE_INTERRUPTOR], true, 'el editor completo apaga el modo sencillo en todas las carpetas');
+      assert.ok(!('files.autoSave' in ajustes.workspace), 'el editor completo deja lo nuestro en la carpeta');
+      return 'interruptor y sin Copilot, solo del instalador · seis ajustes nuevos · carpeta nueva en sencillo, sin preguntar · el editor completo, solo en esa';
+    } finally {
+      ajustes.global = antes.global;
+      ajustes.workspace = antes.workspace;
+      await contexto.globalState.update('disfraz', antes.estado);
+      vscode.guion.eleccion = antes.eleccion;
     }
   });
 

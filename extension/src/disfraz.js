@@ -243,8 +243,9 @@ const esUnaEmpresa = () => proyecto.existe('.rsc.json');
 // Quien tenga la extensión puesta y abra cualquier otra cosa —o un arnés que
 // quiera ver entero— se encuentra su editor tal y como lo tiene.
 //
-// Lo enciende el instalador en la carpeta que crea (ahí el alumno no tiene
-// que saber que existe), o el propio alumno desde la barra.
+// Lo enciende el instalador en los ajustes de usuario (decisión 212): toda
+// carpeta sale en sencillo, y «Ver el editor completo» lo apaga en esa. Con la
+// barra sola, se pregunta al montar (decisión 187) o lo enciende la persona.
 const CLAVE_INTERRUPTOR = 'executiveLab.vistaSencilla';
 
 const quiereVistaSencilla = () => vscode.workspace.getConfiguration().get(CLAVE_INTERRUPTOR) === true;
