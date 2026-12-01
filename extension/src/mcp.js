@@ -298,7 +298,11 @@ function conLasConocidas(servidores, proveedores = []) {
   const conocidas = proveedores.map((p) => ({ clave: [parecido(p.id), parecido(p.etiqueta)], etiqueta: p.etiqueta }));
   return servidores.map((s) => {
     const mia = parecido(s.nombre);
-    const hallada = mia ? conocidas.find((c) => c.clave.includes(mia)) : null;
+    // O que empiece por el nombre de la carpeta y un guion: `n8n-railway` y
+    // `n8n-cloud` son la conexión `N8N` (decisión 214).
+    const porDelante = (s.nombre || '').toLowerCase().split(/[-_.]/)[0];
+    const hallada = mia ? (conocidas.find((c) => c.clave.includes(mia))
+      || (porDelante && porDelante !== (s.nombre || '').toLowerCase() ? conocidas.find((c) => c.clave[0] === parecido(porDelante)) : null)) : null;
     return hallada ? { ...s, herramienta: hallada.etiqueta, esSuya: s.origen !== 'carpeta' } : s;
   });
 }

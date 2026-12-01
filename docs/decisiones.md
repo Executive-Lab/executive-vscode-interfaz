@@ -10609,3 +10609,31 @@ lo prefiera pero que encaje con la marca de executive».
 - La barra ya se pintaba bien en alto contraste (`body.vscode-high-contrast` en `panel.css`): no cambia.
 
 **Revisión (01-12-2026).** Un revisor en frío no encontró bloqueantes y dejó dos arreglos, ya hechos. La prueba disparaba el cambio de tema a mano: ahora pasa por el aviso de cambio de ajustes de VS Code y comprueba que una ventana sin vista sencilla no recibe tema ni pierde sus colores. Y «Quitar de todo» ya no se lleva el alto contraste de los ajustes de usuario, porque la barra solo lo escribe en la carpeta. Quedan anotados dos detalles menores: una marca oscura con acento muy oscuro sale casi gris, y el botón no cambia al pasar el ratón.
+
+## 214. La lista de conexiones prueba sola lo que no se sabe
+
+**Fecha:** 1 de diciembre de 2026 · **Estado:** hecho en el código
+
+Jose, con su lista del monorepo llena de «sin probar» y de nombres como `CIRCLE` o `GOOGLE_DRIVE`: *«es
+absurdo […] cuando todas prácticamente deberían de funcionar»*. La barra solo sabía que algo conecta si
+se pulsaba «Probar» en ella (decisión 208: gris es «nadie lo ha probado»), así que lo que se usaba a
+diario salía en gris. Al probarlas a mano, ocho conectaban y siete fallaban por motivos reales: una clave
+revocada, una caché sin dirección, un `.env` que no existe, un servidor que no contesta por SSH.
+
+### Qué se hace
+
+1. **Se prueban solas.** La primera vez que se abre la lista en una ventana, se prueba lo que tiene su
+   prueba y alguna clave puesta, y de lo que no se sabe nada de hoy: sin prueba con estas claves, o con
+   una de hace más de un día. De una en una y sin esperar: la lista sale ya y se repinta con cada
+   resultado. Nunca en una carpeta sin confianza, porque la prueba es un programa de la carpeta. Lo
+   pasajero (sin internet) no se apunta, y en esa ventana no se repite.
+2. **Nombres en cristiano.** Un README cuyo título es el nombre de la carpeta en mayúsculas no da
+   nombre: `CIRCLE` sale «Circle», `CERTIFICADOS_MCP` «Certificados MCP», `GOOGLE_DRIVE` «Google Drive».
+   Un título de verdad se respeta.
+3. **El MCP con guion.** Un servidor que empieza por el nombre de la carpeta y un guion es esa conexión:
+   `n8n-railway` y `n8n-cloud` son `N8N`.
+
+### Cómo se sabe
+
+Prueba «214: …» en `humo.js`, con cinco mutantes cazados: sin la guarda de confianza, sin el día de
+caducidad, sin los nombres, sin el guion del MCP y sin el «una vez por ventana».

@@ -27,7 +27,12 @@ const PROVEEDORES = {
   gmail: 'Gmail', notion: 'Notion', slack: 'Slack', hubspot: 'HubSpot',
   shopify: 'Shopify', holded: 'Holded', twilio: 'Twilio', sendgrid: 'SendGrid',
   supabase: 'Supabase', airtable: 'Airtable', whatsapp: 'WhatsApp', telegram: 'Telegram',
+  github: 'GitHub', gohighlevel: 'GoHighLevel', ghl: 'GoHighLevel', google_drive: 'Google Drive',
+  n8n: 'n8n', openrouter: 'OpenRouter', youtube: 'YouTube', linkedin: 'LinkedIn', paypal: 'PayPal',
 };
+
+// Siglas que se dicen en mayúsculas al poner un nombre de carpeta en cristiano.
+const SIGLAS = new Set(['mcp', 'api', 's3', 'ssh', 'crm', 'erp', 'sql', 'ia', 'ai', 'url', 'sms', 'ftp', 'pdf', 'csv']);
 
 // Qué es cada clave, por su sufijo. Lo que no esté aquí se muestra en crudo,
 // pero mejor añadirlo que dejar que salga MAILCHIMP_API_KEY.
@@ -52,7 +57,8 @@ const ES_SECRETA = /(KEY|SECRET|TOKEN|PASSWORD)$/;
 
 function humanizar(texto) {
   const limpio = texto.replace(/[-_]+/g, ' ').trim().toLowerCase();
-  return limpio.charAt(0).toUpperCase() + limpio.slice(1);
+  const conSiglas = limpio.split(' ').map((w) => (SIGLAS.has(w) ? w.toUpperCase() : w)).join(' ');
+  return conSiglas.charAt(0).toUpperCase() + conSiglas.slice(1);
 }
 
 function etiquetaDeClave(clave) {
@@ -115,7 +121,10 @@ function etiquetaDeProveedor(id, carpeta) {
   const texto = leerSiEsUnFichero(path.join(carpeta, 'README.md'));
   const primera = (texto || '').split('\n')[0] || '';
   const titulo = primera.replace(/^#\s*/, '').trim();
-  if (titulo && !titulo.includes('<')) return titulo;
+  // Un título que es el nombre de la carpeta en mayúsculas («# CIRCLE»,
+  // «# GOOGLE_DRIVE») no es un nombre: se pone en cristiano (decisión 214).
+  const esLaCarpeta = titulo && titulo === titulo.toUpperCase() && titulo.replace(/[^A-Za-z0-9]/g, '').toLowerCase() === id.replace(/[^A-Za-z0-9]/g, '').toLowerCase();
+  if (titulo && !titulo.includes('<') && !esLaCarpeta) return titulo;
   return PROVEEDORES[id.toLowerCase()] || humanizar(id);
 }
 
