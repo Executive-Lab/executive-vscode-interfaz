@@ -3222,6 +3222,9 @@ exec git "$@"
       global.setInterval = ponerVuelta;
     }
     for (const h of relojesDelArranque) { clearTimeout(h); clearInterval(h); }
+    // Lo que se prueba solo al abrir la lista (decisión 214), apagado: correría programas
+    // de prueba de verdad en medio de otras pruebas. Su prueba lo enciende.
+    if (vscode.registrado.proveedor) vscode.registrado.proveedor.yaProbeSolas = true;
     assert.equal(process.env.RSC_NO_UPDATE_CHECK, '1', 'al abrirse, la barra no apaga el aviso de versión');
     const manifiesto = require(path.join(RAIZ, 'package.json')).contributes.commands.map((c) => c.command).sort();
     assert.deepEqual(vscode.registrado.comandos.sort(), manifiesto);
@@ -22198,6 +22201,98 @@ exec git "$@"
       vscode.guion.extensionesInstaladas = antes.extensiones;
       vscode.guion.rechazaAjuste = antes.rechaza;
       proveedor.avisoPendiente = antes.aviso;
+    }
+  });
+
+  await comprobar('214: la lista de conexiones prueba sola lo que no se sabe, con nombres en cristiano y el MCP con guion', async () => {
+    // Jose (01-12-2026), con su lista llena de «sin probar» y de nombres en mayúsculas: «es absurdo
+    // […] cuando todas prácticamente deberían de funcionar».
+    const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'probar-solas-'));
+    const herr = (id, readme, env, prueba) => {
+      const d = path.join(carpeta, '01-TOOLS', id);
+      fs.mkdirSync(d, { recursive: true });
+      fs.writeFileSync(path.join(d, 'README.md'), `${readme}\n`);
+      fs.writeFileSync(path.join(d, '.env.example'), Object.keys(env).map((k) => `${k}=`).join('\n') + '\n');
+      fs.writeFileSync(path.join(d, '.env'), Object.entries(env).map(([k, v]) => `${k}=${v}`).join('\n') + '\n');
+      if (prueba) fs.writeFileSync(path.join(d, 'test_connection.js'), prueba);
+    };
+    herr('CIRCLE', '# CIRCLE', { CIRCLE_API_KEY: 'x' }, 'process.exit(0);');
+    herr('GOOGLE_DRIVE', '# GOOGLE_DRIVE', { GOOGLE_DRIVE_CLIENT_ID: 'x' }, "console.error('401'); process.exit(1);");
+    herr('CERTIFICADOS_MCP', '# CERTIFICADOS_MCP', { CERT_TOKEN: 'x' }, null);
+    herr('HETZNER', '# HETZNER', { HETZNER_API_TOKEN: '' }, 'process.exit(0);');
+    herr('N8N', '# n8n — conexiones de consulta', { N8N_API_KEY: 'x' }, null);
+
+    const conexionesM = cargar('conexiones');
+    const mcpM = cargar('mcp');
+    const proveedor = vscode.registrado.proveedor;
+    const almacen = proveedor.almacen();
+    const antes = { raiz: vscode.guion.raiz, enviar: proveedor.enviar, pruebas: almacen.get('executiveLab.pruebasDeConexion'), ya: proveedor.yaProbeSolas, confianza: vscode.guion.confianza, probar: conexionesM.probar };
+    const enviados = [];
+    proveedor.enviar = (m) => enviados.push(m);
+    const ultimo = () => [...enviados].reverse().find((m) => m.tipo === 'conexiones');
+    vscode.guion.raiz = carpeta;
+    try {
+      // Nombres: el de la carpeta en mayúsculas se dice en cristiano, con sus siglas; un título de verdad se respeta.
+      const nombres = Object.fromEntries(conexionesM.proveedores().map((p) => [p.id, p.etiqueta]));
+      assert.deepEqual(nombres, { CERTIFICADOS_MCP: 'Certificados MCP', CIRCLE: 'Circle', GOOGLE_DRIVE: 'Google Drive', HETZNER: 'Hetzner', N8N: 'n8n — conexiones de consulta' });
+
+      // MCP: `n8n-railway` y `n8n-cloud` son la conexión N8N; `n8nfoo` u `otro-n8n`, no.
+      const casadas = mcpM.conLasConocidas([{ nombre: 'n8n-railway' }, { nombre: 'n8n-cloud' }, { nombre: 'otro-n8n' }, { nombre: 'circle' }], conexionesM.proveedores());
+      assert.deepEqual(casadas.map((x) => x.herramienta || null), ['n8n — conexiones de consulta', 'n8n — conexiones de consulta', null, 'Circle']);
+
+      // En una carpeta sin confianza no se corre nada.
+      await almacen.update('executiveLab.pruebasDeConexion', {});
+      proveedor.yaProbeSolas = false;
+      vscode.guion.confianza = false;
+      await proveedor.manejar({ tipo: 'verConexiones' });
+      assert.deepEqual(await proveedor.probandoSolas, [], 'sin confianza, corre las pruebas');
+      vscode.guion.confianza = true;
+
+      // Al abrir la lista, las que tienen prueba y claves se prueban solas, de verdad; la lista sale ya y se repinta.
+      proveedor.yaProbeSolas = false;
+      await proveedor.manejar({ tipo: 'verConexiones' });
+      const primera = ultimo();
+      assert.ok(primera.proveedores.every((p) => !p.prueba), 'la lista espera a las pruebas para salir');
+      assert.deepEqual((await proveedor.probandoSolas).sort(), ['CIRCLE', 'GOOGLE_DRIVE'], 'no prueba justo las que tienen prueba y alguna clave');
+      const estado = Object.fromEntries(ultimo().proveedores.map((p) => [p.id, p.estado.cual]));
+      assert.equal(estado.CIRCLE, 'entera', `la que conecta no sale en verde: ${estado.CIRCLE}`);
+      assert.equal(estado.GOOGLE_DRIVE, 'falla', `la que falla no sale en rojo: ${estado.GOOGLE_DRIVE}`);
+      assert.equal(estado.HETZNER, 'vacia', 'la que no tiene nada puesto se prueba');
+
+      // Una vez por ventana: volver a la lista no prueba otra vez.
+      let veces = 0;
+      conexionesM.probar = async () => { veces += 1; return { ok: true, mensaje: 'Conectado. Funciona.' }; };
+      await proveedor.manejar({ tipo: 'verConexiones' });
+      await proveedor.probandoSolas;
+      assert.equal(veces, 0, 'vuelve a probar cada vez que se abre la lista');
+
+      // En otra ventana: lo de hoy no se repite; lo de hace más de un día, sí.
+      const pruebas = { ...almacen.get('executiveLab.pruebasDeConexion') };
+      pruebas.CIRCLE = { ...pruebas.CIRCLE, cuando: Date.now() - 25 * 60 * 60 * 1000 };
+      await almacen.update('executiveLab.pruebasDeConexion', pruebas);
+      proveedor.yaProbeSolas = false;
+      await proveedor.manejar({ tipo: 'verConexiones' });
+      assert.deepEqual(await proveedor.probandoSolas, ['CIRCLE'], 'no repite la de ayer, o repite la de hoy');
+
+      // Sin internet no se apunta nada; aun así, volver a la lista en la misma ventana no la prueba otra vez.
+      await almacen.update('executiveLab.pruebasDeConexion', {});
+      veces = 0;
+      conexionesM.probar = async () => { veces += 1; return { ok: false, mensaje: 'No he podido salir a internet.', pasajero: true }; };
+      proveedor.yaProbeSolas = false;
+      await proveedor.manejar({ tipo: 'verConexiones' });
+      await proveedor.probandoSolas;
+      const sinRed = veces;
+      await proveedor.manejar({ tipo: 'verConexiones' });
+      await proveedor.probandoSolas;
+      assert.equal(veces, sinRed, 'sin internet, la prueba cada vez que se abre la lista');
+      return 'nombres en cristiano · n8n-railway es N8N · prueba sola lo que no se sabe, una vez por ventana · sin confianza, nada';
+    } finally {
+      conexionesM.probar = antes.probar;
+      vscode.guion.confianza = antes.confianza;
+      vscode.guion.raiz = antes.raiz;
+      proveedor.enviar = antes.enviar;
+      proveedor.yaProbeSolas = antes.ya;
+      await almacen.update('executiveLab.pruebasDeConexion', antes.pruebas);
     }
   });
 

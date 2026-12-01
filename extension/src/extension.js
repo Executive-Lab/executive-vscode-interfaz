@@ -2219,6 +2219,12 @@ ${cabecera}
     this.donde = { tipo: 'conexiones' };
     // Las conexiones, no unas notas o unos guiones de 01-TOOLS (decisión 202).
     const lista = conexiones.conectadas();
+    // La primera vez en esta ventana, las que nadie ha probado se prueban solas
+    // (decisión 214). No se espera: la lista sale ya y se repinta con cada una.
+    if (!this.yaProbeSolas) {
+      this.yaProbeSolas = true;
+      this.probandoSolas = this.probarLasQueNoSeSaben(lista).catch((e) => this.salida.appendLine(`[conexiones] ${e.message}`)); // diccionario: interno
+    }
     const deMcp = this.lasDeMcp(lista);
     this.enviar({
       tipo: 'conexiones',
@@ -2635,6 +2641,30 @@ ${cabecera}
       await this.almacen().update(CLAVE_CADUCAN, todas);
     }
     return { ...hecho, huella };
+  }
+
+  // ── Las que no se saben, se prueban solas (decisión 214) ───────────────
+  //
+  // Jose, 01-12-2026, con su lista llena de «sin probar»: «es absurdo […] cuando
+  // todas prácticamente deberían de funcionar». La barra solo sabía que algo
+  // conecta si se pulsaba «Probar», así que lo que funcionaba a diario salía en
+  // gris. Ahora, al abrir la lista, se prueba lo que tiene su prueba y alguna
+  // clave puesta, y del que no se sabe nada de hoy: sin prueba con estas claves,
+  // o con una de hace más de un día. De una en una, sin esperar, y nunca en una
+  // carpeta sin confianza (la prueba es un programa de la carpeta).
+  async probarLasQueNoSeSaben(lista) {
+    if (vscode.workspace.isTrusted === false) return [];
+    const UN_DIA = 24 * 60 * 60 * 1000;
+    const sabidas = this.almacen().get(CLAVE_PRUEBAS) || {};
+    const cuales = lista.filter((p) => p.tienePrueba && p.puestas > 0 && !p.aMedioHacer).filter((p) => {
+      const una = sabidas[p.id];
+      return !this.laUltimaPrueba(p.id) || !una || Date.now() - una.cuando > UN_DIA;
+    });
+    for (const p of cuales) {
+      await this.probarYApuntar(p.id);
+      if (this.donde && this.donde.tipo === 'conexiones') this.verConexiones();
+    }
+    return cuales.map((p) => p.id);
   }
 
   // La última prueba, si sus claves siguen como cuando se probó; si no, null.
