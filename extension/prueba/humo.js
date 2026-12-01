@@ -22201,6 +22201,137 @@ exec git "$@"
     }
   });
 
+  await comprobar('213: el alto contraste, a un clic al preparar la carpeta y con los colores de la marca', async () => {
+    // Jose (01-12-2026): «el tema de alto contraste como opción al preparar la carpeta,
+    // para quien lo prefiera pero que encaje con la marca de executive».
+    const color = cargar('color');
+    const marcaM = cargar('marca');
+    const proveedor = vscode.registrado.proveedor;
+    const salida = vscode.window.createOutputChannel();
+    const { ajustes } = vscode.registrado;
+    const manifiesto = JSON.parse(fs.readFileSync(path.join(RAIZ, 'package.json'), 'utf8'));
+    const definido = manifiesto.contributes.configuration.properties['executiveLab.altoContraste'];
+    assert.ok(definido, 'no hay ajuste del alto contraste');
+    assert.equal(definido.type, 'boolean');
+    assert.equal(definido.default, false, 'el alto contraste sale encendido sin pedirlo');
+    assert.equal(definido.scope, 'resource', 'el alto contraste no se elige carpeta a carpeta');
+
+    const antes = {
+      global: { ...ajustes.global }, workspace: { ...ajustes.workspace }, estado: contexto.globalState.get('disfraz'),
+      deLaCarpeta: contexto.workspaceState.get('disfraz'), preguntado: contexto.workspaceState.get(disfraz.PREGUNTADO_ALTO_CONTRASTE),
+      eleccion: vscode.guion.eleccion, leer: marcaM.leer, modoSencillo: proveedor.modoSencillo,
+    };
+    const tema = () => ajustes.workspace['workbench.colorTheme'];
+    const colores = () => ajustes.workspace['workbench.colorCustomizations'] || {};
+    try {
+      ajustes.global = { [disfraz.CLAVE_INTERRUPTOR]: true };
+      ajustes.workspace = {};
+      await contexto.globalState.update('disfraz', undefined);
+      await contexto.workspaceState.update('disfraz', undefined);
+      await contexto.workspaceState.update(disfraz.PREGUNTADO_ALTO_CONTRASTE, undefined);
+
+      // Sin pedirlo, el modo sencillo de siempre.
+      marcaM.leer = () => null;
+      await disfraz.aplicar(contexto, salida);
+      assert.equal(tema(), 'Default Light Modern', 'sin pedirlo, sale en alto contraste');
+
+      // Al preparar, se pregunta una vez, sin hablar de la vista sencilla (ya sale de serie).
+      let mensajes = vscode.registrado.mensajes.length;
+      vscode.guion.eleccion = (m) => (/alto contraste/.test(m) ? 'Sí, alto contraste' : undefined);
+      await proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      let dichos = vscode.registrado.mensajes.slice(mensajes);
+      assert.equal(dichos.filter((m) => /alto contraste/.test(m)).length, 1, `no pregunta por el alto contraste, una vez: ${dichos.join(' | ')}`);
+      assert.ok(!dichos.some((m) => /vista sencilla/.test(m)), 'vuelve a preguntar por la vista sencilla');
+      assert.equal(ajustes.workspace['executiveLab.altoContraste'], true, 'con «Sí» no se guarda en esta carpeta');
+      assert.ok(!('executiveLab.altoContraste' in ajustes.global), 'el alto contraste se pone en todas las carpetas');
+
+      // Con la cara de Executive Lab: alto contraste claro, el rojo de la marca, y que se lea.
+      assert.equal(tema(), 'Default High Contrast Light', `sin marca no sale el alto contraste claro: ${tema()}`);
+      const c = colores();
+      assert.ok(c.focusBorder && c.contrastActiveBorder, 'los bordes no llevan el acento');
+      assert.ok(color.contraste(c.focusBorder, '#ffffff') >= 4.5, `el acento no se lee sobre blanco: ${c.focusBorder}`);
+      assert.ok(color.contraste(c['button.background'], c['button.foreground']) >= 4.5, 'el texto del botón no se lee');
+      assert.ok(color.cromaDe(c.focusBorder) > 0.1, `el acento ha perdido el rojo de la marca: ${c.focusBorder}`);
+      assert.ok(!('sideBar.background' in c), 'el alto contraste lleva los fondos suaves del modo sencillo');
+
+      // Ya preguntado: no se vuelve a preguntar en esta carpeta.
+      mensajes = vscode.registrado.mensajes.length;
+      await proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      assert.ok(!vscode.registrado.mensajes.slice(mensajes).some((m) => /alto contraste/.test(m)), 'pregunta otra vez por el alto contraste');
+
+      // Una marca oscura: alto contraste oscuro, con su acento hasta que se lea.
+      marcaM.leer = () => ({ oscura: true, tokens: { '--acento': '#1f3a8a', '--fondo': '#0b1530', '--texto': '#e8ecf5' } });
+      await disfraz.aplicar(contexto, salida, { forzar: true });
+      assert.equal(tema(), 'Default High Contrast', `con marca oscura no sale el alto contraste oscuro: ${tema()}`);
+      assert.ok(color.contraste(colores().focusBorder, '#000000') >= 4.5, `el acento no se lee sobre negro: ${colores().focusBorder}`);
+      assert.ok(!('sideBar.background' in colores()), 'el alto contraste lleva los fondos de la marca');
+
+      // Apagado desde los ajustes: vuelve el tema de siempre, sin reabrir.
+      // Por el aviso de cambio de ajustes de verdad, no llamando a mano (revisión de la 213).
+      const cambiar = (clave) => Promise.all(vscode.registrado.alCambiarAjustes.map((oyente) => oyente({ affectsConfiguration: (k) => k === clave })));
+      await vscode.workspace.getConfiguration().update('executiveLab.altoContraste', false, vscode.ConfigurationTarget.Workspace);
+      ajustes.workspace['workbench.colorTheme'] = 'Default High Contrast';
+      await cambiar('editor.fontSize');
+      assert.equal(tema(), 'Default High Contrast', 'otro ajuste cualquiera vuelve a poner el tema');
+      await cambiar('executiveLab.altoContraste');
+      assert.equal(tema(), 'Default Dark Modern', `apagarlo no devuelve el tema de la marca: ${tema()}`);
+
+      // En una ventana sin vista sencilla, el ajuste no pone tema ni toca los colores.
+      const conSencillo = ajustes.global;
+      ajustes.global = {};
+      ajustes.workspace = { 'executiveLab.altoContraste': true, 'workbench.colorCustomizations': { 'editor.background': '#123456' } };
+      assert.equal(await disfraz.ponerElTema(contexto, salida), false, 'sin vista sencilla, dice que ha puesto el tema');
+      await cambiar('executiveLab.altoContraste');
+      assert.ok(!('workbench.colorTheme' in ajustes.workspace), 'sin vista sencilla, pone el tema');
+      assert.deepEqual(ajustes.workspace['workbench.colorCustomizations'], { 'editor.background': '#123456' }, 'sin vista sencilla, toca los colores de la persona');
+      ajustes.global = conSencillo;
+
+      // Con «No»: no se pone, y no se vuelve a preguntar.
+      ajustes.workspace = {};
+      await contexto.workspaceState.update(disfraz.PREGUNTADO_ALTO_CONTRASTE, undefined);
+      vscode.guion.eleccion = (m) => (/alto contraste/.test(m) ? 'No, así está bien' : undefined);
+      await proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      assert.ok(!('executiveLab.altoContraste' in ajustes.workspace), 'con «No» deja escrito el ajuste en la carpeta');
+      mensajes = vscode.registrado.mensajes.length;
+      await proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      assert.ok(!vscode.registrado.mensajes.slice(mensajes).some((m) => /alto contraste/.test(m)), 'tras «No» pregunta otra vez');
+
+      // Sin modo sencillo (y diciendo que no a él): no se pregunta por el alto contraste.
+      ajustes.global = {};
+      ajustes.workspace = {};
+      await contexto.workspaceState.update(disfraz.PREGUNTADO_ALTO_CONTRASTE, undefined);
+      vscode.guion.eleccion = (m) => (/vista sencilla/.test(m) ? 'No, déjala como está' : undefined);
+      mensajes = vscode.registrado.mensajes.length;
+      await proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      assert.ok(!vscode.registrado.mensajes.slice(mensajes).some((m) => /alto contraste/.test(m)), 'pregunta por el alto contraste con el editor completo');
+
+      // Y diciendo que sí al sencillo, se pregunta antes de ponerlo, para ponerlo todo de una.
+      let orden = [];
+      proveedor.modoSencillo = async () => { orden.push(`sencillo:${ajustes.workspace['executiveLab.altoContraste'] === true}`); };
+      vscode.guion.eleccion = (m) => { if (/vista sencilla/.test(m)) return 'Sí, más sencillo'; if (/alto contraste/.test(m)) { orden.push('pregunta'); return 'Sí, alto contraste'; } return undefined; };
+      await proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      assert.deepEqual(orden, ['pregunta', 'sencillo:true'], `el orden no es preguntar y luego ponerlo: ${orden.join(' · ')}`);
+
+      // «Quitar de todo» también se lleva el ajuste del alto contraste.
+      // Pero el que la persona puso en sus ajustes de usuario es suyo (revisión de la 213).
+      ajustes.workspace = { 'executiveLab.altoContraste': true };
+      ajustes.global['executiveLab.altoContraste'] = true;
+      await disfraz.quitar(contexto, salida);
+      assert.ok(!('executiveLab.altoContraste' in ajustes.workspace), '«Quitar de todo» deja el alto contraste');
+      assert.equal(ajustes.global['executiveLab.altoContraste'], true, '«Quitar de todo» se lleva el alto contraste de los ajustes de usuario');
+      return 'pregunta una vez · claro con el rojo de Executive · oscuro con la marca oscura · se lee · se apaga sin reabrir';
+    } finally {
+      ajustes.global = antes.global;
+      ajustes.workspace = antes.workspace;
+      await contexto.globalState.update('disfraz', antes.estado);
+      await contexto.workspaceState.update('disfraz', antes.deLaCarpeta);
+      await contexto.workspaceState.update(disfraz.PREGUNTADO_ALTO_CONTRASTE, antes.preguntado);
+      vscode.guion.eleccion = antes.eleccion;
+      marcaM.leer = antes.leer;
+      proveedor.modoSencillo = antes.modoSencillo;
+    }
+  });
+
   await comprobar('212: el instalador deja el modo sencillo de serie: toda carpeta sale en sencillo, «Ver el editor completo» lo apaga en esa, y la barra sola sigue preguntando', async () => {
     // Jose (01-12-2026): «debe venir en modo sencillo por defecto el instalador […]
     // y ya si quieres tú le das a ver el editor completo».
