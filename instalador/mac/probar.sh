@@ -234,6 +234,8 @@ const esperado = {
   'extensions.ignoreRecommendations': true,
   'workbench.startupEditor': 'none',
   'workbench.welcomePage.walkthroughs.openOnInstall': false,
+  'executiveLab.vistaSencilla': true,
+  'chat.disableAIFeatures': true,
   ...(conClaude ? {
     'extensions.confirmedUriHandlerExtensionIds': ['anthropic.claude-code'],
     'claudeCode.focusView': true,
