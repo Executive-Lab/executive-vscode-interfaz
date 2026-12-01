@@ -2842,36 +2842,54 @@ function pantallaConexiones({ proveedores, sueltas, enLasCopias = null, mcp = []
     ${desordenadas}
     ${deApps}
     ${proveedores.map((p) => boton({
-      // Una que el asistente ha empezado y no ha terminado se dice, no se
-      // disfraza de conexión con claves que no se pueden rellenar. Y una cuyas
-      // claves están, pero en otro sitio, tampoco se disfraza de «le faltan»:
-      // no le falta nada, le falta orden.
-      etiqueta: loQuePideSuAcceso(p) || (p.aMedioHacer
-        ? `${p.etiqueta} — sin preparar`
-        : (p.faltan
-          ? `${p.etiqueta} — ${plural(p.faltan, 'falta una clave', 'faltan {n} claves')}`
-          : (p.fueraDeSitio
-            ? `${p.etiqueta} — puesta, pero fuera de su sitio`
-            // Lo que dijo su última prueba, mientras sus claves sigan igual
-            // (decisión 146): «conectada», o por qué falla, en una frase.
-            // Conecta con una clave que puede escribir y no ha dicho qué hace: primero
-            // eso, que es una pregunta. Después, una clave que caduca esta semana o
-            // que ya caducó (decisión 149).
-            : (p.prueba && p.prueba.ok && p.prueba.puedeEscribir ? `${p.etiqueta} — conecta, pero puede cambiar y borrar`
-            : (p.caduca ? `${p.etiqueta} — ${p.caduca.texto}` : (p.prueba
-              ? (p.prueba.ok
-                // Conecta con una clave que puede escribir, y no ha dicho qué hace con ella.
-                ? (p.prueba.puedeEscribir ? `${p.etiqueta} — conecta, pero puede cambiar y borrar` : `${p.etiqueta} — conectada · probada ${p.prueba.cuando}`)
-                : `${p.etiqueta} — falla: ${laPrimeraFrase(p.prueba.mensaje)}`)
-              // Se autentica con un fichero y no con claves: decir su nombre a
-              // secas dejaría pensando que no tiene nada puesto (decisión 105).
-              : (p.conFichero ? `${p.etiqueta} — con su fichero de acceso` : p.etiqueta))))))),
-      icono: loQuePideSuAcceso(p) ? '○' : p.aMedioHacer ? '◌' : (p.faltan ? '○' : (p.caduca && p.caduca.caducada ? '✕' : (p.fueraDeSitio || p.caduca || (p.prueba && p.prueba.puedeEscribir) ? '◐' : (p.prueba && !p.prueba.ok ? '✕' : '●')))),
+      etiqueta: etiquetaDeConexion(p),
+      icono: circuloDeConexion(p.estado),
       accion: { tipo: 'verConexion', proveedor: p.id },
     })).join('')}
     ${porMontar}
     ${conectadasPorMcp(mcp, mcpNoLeido)}
   `;
+}
+
+// El círculo de una conexión (decisión 208): color y forma vienen de su
+// estado, que calcula la extensión con lo que se sabe de verdad (su prueba y el
+// MCP). Relleno o contorno dicen lo mismo que el color, para quien no distingue
+// el rojo del verde; la frase de al lado lo dice con palabras.
+function circuloDeConexion(estado) {
+  if (!estado) return '';
+  return `<span class="circulo ${atributo(estado.color)}${estado.relleno ? ' relleno' : ''}"></span>`;
+}
+
+// La frase de al lado del círculo.
+function etiquetaDeConexion(p) {
+  const e = p.estado || {};
+  // Sin estado (un mensaje de antes), conecta lo que su prueba dijo que conecta.
+  const conecta = e.conecta !== undefined ? e.conecta : Boolean(p.prueba && p.prueba.ok && !(p.caduca && p.caduca.caducada));
+  if (conecta) {
+    // Conecta, pero hay algo que mirar: primero lo que es una pregunta (decisión 149).
+    if (p.prueba && p.prueba.ok && p.prueba.puedeEscribir) return `${p.etiqueta} — conecta, pero puede cambiar y borrar`;
+    if (p.caduca) return `${p.etiqueta} — ${p.caduca.texto}`;
+    if (p.fueraDeSitio) return `${p.etiqueta} — puesta, pero fuera de su sitio`;
+    const como = p.prueba && p.prueba.ok ? `conectada · probada ${p.prueba.cuando}` : 'conectada por MCP';
+    const queda = (p.faltan || 0) + (p.faltanOpcionales || 0);
+    return `${p.etiqueta} — ${como}${queda ? ` · ${plural(queda, 'puedes añadir 1 clave más', 'puedes añadir {n} claves más')}` : ''}`;
+  }
+  // Una que el asistente ha empezado y no ha terminado se dice, no se disfraza
+  // de conexión con claves que no se pueden rellenar. Y una cuyas claves están,
+  // pero en otro sitio, tampoco se disfraza de «le faltan»: le falta orden.
+  const pide = loQuePideSuAcceso(p);
+  if (pide) return pide;
+  if (p.aMedioHacer) return `${p.etiqueta} — sin preparar`;
+  if (p.faltan) return `${p.etiqueta} — ${plural(p.faltan, 'falta una clave', 'faltan {n} claves')}`;
+  if (p.fueraDeSitio) return `${p.etiqueta} — puesta, pero fuera de su sitio`;
+  if (p.caduca) return `${p.etiqueta} — ${p.caduca.texto}`;
+  // Lo que dijo su última prueba, mientras sus claves sigan igual (decisión 146).
+  if (p.prueba && !p.prueba.ok) return `${p.etiqueta} — falla: ${laPrimeraFrase(p.prueba.mensaje)}`;
+  // Se autentica con un fichero y no con claves: decir su nombre a secas
+  // dejaría pensando que no tiene nada puesto (decisión 105).
+  if (p.conFichero) return `${p.etiqueta} — con su fichero de acceso`;
+  if (e.cual === 'sinProbar') return `${p.etiqueta} — sin probar`;
+  return p.etiqueta;
 }
 
 // «Conectar algo nuevo» (decisiones 146, 156, 159 y 167). Un solo botón con un
@@ -2919,8 +2937,10 @@ function pantallaConexion({ proveedor, claves, cositas, ordenar = null, aviso: a
   const pide = (clase) => clases.includes(clase);
   // «Solo entrar» es cuando no queda ninguna clave por poner: con un ID y un
   // secreto que pegar, se enseñan con su campo (revisión de corrección de la 156).
-  const soloEntrar = clases.length > 0 && clases.every((c) => c === 'cuenta') && !claves.some((c) => !c.puesta);
-  const faltaAlguna = claves.some((c) => !c.puesta) || (proveedor.pideFichero && !proveedor.conFichero);
+  // Una clave marcada «# opcional» y vacía no falta (decisión 208).
+  const falta = (c) => !c.puesta && !c.opcional;
+  const soloEntrar = clases.length > 0 && clases.every((c) => c === 'cuenta') && !claves.some(falta);
+  const faltaAlguna = claves.some(falta) || (proveedor.pideFichero && !proveedor.conFichero);
   const algunaFuera = claves.some((c) => !c.puesta && c.fuera);
   // Puesta, pero la última prueba dijo que no vale (decisión 167): hay que sacarla
   // otra vez, así que la guía sigue como si faltara.
@@ -2947,7 +2967,7 @@ function pantallaConexion({ proveedor, claves, cositas, ordenar = null, aviso: a
     // contraseña», el primero, ya dijera «pégala abajo». Sin saberlo, en el último.
     const enElDeLaClave = Number.isInteger(proveedor.pasoDeLaClave) ? n === proveedor.pasoDeLaClave : ultimo;
     const yAbajo = soloEntrar ? 'Cuando lo tengas, pulsa «Entrar» abajo: el asistente te abre el navegador.'
-      : (deFichero || (sinFichero && !claves.some((c) => !c.puesta)) ? 'Cuando lo tengas, suéltalo abajo: lo pongo en su sitio y lo pruebo yo.'
+      : (deFichero || (sinFichero && !claves.some(falta)) ? 'Cuando lo tengas, suéltalo abajo: lo pongo en su sitio y lo pruebo yo.'
         : (pide('usuario') ? 'Cuando los tengas, pégalos abajo y pulsa «Guardar»: los pruebo yo.'
           : 'Cuando la tengas, pégala abajo y pulsa «Guardar»: la pruebo yo.'));
     return `
@@ -3025,7 +3045,8 @@ function pantallaConexion({ proveedor, claves, cositas, ordenar = null, aviso: a
           ${c.forma === 'direccion' && !c.donde ? `<p class="donde">${texto(`Te la da ${proveedor.etiqueta}: cópiala entera de su página.`)}</p>` : ''}
           <p class="pista">${c.puesta
     ? `Puesta: ${texto(c.pista)}`
-    : (c.fuera ? `Ya la tienes, ${texto(c.fuera)}. Pulsa «Que las ordene» y aparecerá aquí.` : 'Todavía sin poner')}</p>
+    : (c.fuera ? `Ya la tienes, ${texto(c.fuera)}. Pulsa «Que las ordene» y aparecerá aquí.`
+      : (c.opcional ? 'Opcional: conecta igual sin ella' : 'Todavía sin poner'))}</p>
           <input type="${comoSeEscribe(c)[0]}" placeholder="${atributo(comoSeEscribe(c)[1])}" data-clave="${atributo(c.clave)}">
           <div class="fila">
             ${boton({ etiqueta: 'Guardar', principal: true, accion: { tipo: 'guardarClave', proveedor: proveedor.id, clave: c.clave } })}

@@ -163,6 +163,32 @@ function leerEnv(fichero) {
   return valores;
 }
 
+// Las claves que no hacen falta para conectar (decisión 208): en el
+// `.env.example`, con «opcional» en un comentario de su misma línea o en la
+// línea de comentario de justo encima. Sin esa marca, todas hacen falta.
+//
+//   N8N_API_KEY=          # opcional: con el MCP ya conecta
+//   # Opcional, para leer las ejecuciones
+//   N8N_EXECUTIONS_KEY=
+const ES_OPCIONAL = /\b(opcional|optional)\b/i;
+function opcionalesDe(fichero) {
+  const opcionales = new Set();
+  if (!fs.existsSync(fichero)) return opcionales;
+  let encima = '';
+  for (const linea of fs.readFileSync(fichero, 'utf8').split('\n')) {
+    const limpia = linea.trim();
+    if (limpia.startsWith('#')) { encima = limpia; continue; }
+    if (!limpia.includes('=')) { encima = ''; continue; }
+    const clave = limpia.slice(0, limpia.indexOf('=')).trim().replace(/^export\s+/, '');
+    // Lo de dentro de unas comillas es el valor, no un comentario.
+    const resto = limpia.slice(limpia.indexOf('=') + 1).trim().replace(/^(["'])[\s\S]*?\1/, '');
+    const comentario = (` ${resto}`.match(/\s#(.*)$/) || [])[1] || '';
+    if (ES_OPCIONAL.test(comentario) || ES_OPCIONAL.test(encima)) opcionales.add(clave);
+    encima = '';
+  }
+  return opcionales;
+}
+
 // Qué es cada clave y dónde se saca, según la tabla de CREDENTIALS.md que
 // rellena el asistente:
 //
@@ -626,11 +652,17 @@ function proveedores() {
       const deVerdad = [...esperadas.keys()].filter((k) => !ES_MARCADOR(k));
       const sinPoner = deVerdad.filter((k) => !puestas.get(k));
       const enOtroSitio = dondeMasEstan(e.name, sinPoner);
+      const opcionales = opcionalesDe(path.join(carpeta, '.env.example'));
+      const noEstan = sinPoner.filter((k) => !enOtroSitio.has(k));
       return {
         id: e.name,
         etiqueta: etiquetaDeProveedor(e.name, carpeta),
         // Las que no están en ningún sitio. Las que están fuera se cuentan aparte.
-        faltan: sinPoner.filter((k) => !enOtroSitio.has(k)).length,
+        // Las opcionales, también aparte: no hacen falta para conectar (decisión 208).
+        faltan: noEstan.filter((k) => !opcionales.has(k)).length,
+        faltanOpcionales: noEstan.filter((k) => opcionales.has(k)).length,
+        // Cuántas tiene puestas: sin ninguna, no hay nada que probar (decisión 208).
+        puestas: deVerdad.filter((k) => puestas.get(k)).length,
         fueraDeSitio: enOtroSitio.size,
         // Hay credenciales que no son una línea: una cuenta de servicio, un
         // certificado. Viven en `keys/` y autentican igual, así que una
@@ -691,6 +723,7 @@ function claves(proveedorId) {
   const acceso = deVerdad.clases;
   const pasos = comoSeConecta(carpeta);
   const conFichero = conFicheroDeAcceso(proveedorId);
+  const opcionales = opcionalesDe(path.join(carpeta, '.env.example'));
 
   return {
     proveedor: {
@@ -716,6 +749,8 @@ function claves(proveedorId) {
       donde: sacadaDe.get(clave) || null,
       secreta: ES_SECRETA.test(clave.toUpperCase()),
       puesta: Boolean(puestas.get(clave)),
+      // Marcada «# opcional» en .env.example: vacía, no falta (decisión 208).
+      opcional: opcionales.has(clave),
       // Está, pero en otro fichero o en el entorno del ordenador. Dicho en
       // cristiano por `sueltas.enCristiano`: «en la carpeta principal».
       fuera: enOtroSitio.get(clave) || null,
@@ -1441,5 +1476,7 @@ module.exports = { huella, tienePrueba, proveedores, conectadas, claves, escribi
 Object.assign(module.exports, { comoSeEntra, clasesQueNombra, leerLasClases, paraTuInformatico, ponerFicheroDeAcceso, elQueBusca, NOMBRE_SECRETO, CABE_UN_FICHERO_DE_ACCESO });
 // Decisión 159: lo que lee la guía en PDF.
 Object.assign(module.exports, { laGuia, laFecha });
+// Decisión 208: las claves opcionales.
+Object.assign(module.exports, { opcionalesDe });
 // Decisión 167: el paso donde se saca la clave, y los nombres de los programas que la barra conoce.
 Object.assign(module.exports, { elPasoDeLaClave, PROVEEDORES });

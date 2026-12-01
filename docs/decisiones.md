@@ -10410,3 +10410,50 @@ tampoco pregunta, y no sale de la carpeta. Al acabar, en su panel, se le sigue h
 **Lo que no se ha probado:** el panel de verdad abriéndose desde la barra, con su extensión: esta máquina no deja
 hacer capturas de la pantalla, y la prueba de arriba habla con el mismo servidor que el panel, no con el panel. Y la
 sesión de GitHub que el editor no ve.
+
+---
+
+## 208. El círculo de cada conexión dice lo que se sabe de verdad
+
+**Fecha:** 30 de noviembre de 2026 · **Estado:** decidido
+
+Jose: *«sale con un círculo vacío si falta algo, y lleno si está todo, pero puede que falte algo sin
+que eso suponga un problema porque se conecta igual. Por ejemplo, en n8n yo tenía mcp y api key. Si
+dejas api key vacía parece que falta algo pero en realidad ya conecta»*.
+
+### Por qué pasaba
+
+La lista miraba las claves que faltan **antes** que la última prueba: con una vacía salía «○ falta
+una clave» aunque la prueba dijera que conecta. Y lo conectado por MCP salía aparte, sin contar para
+el círculo de su herramienta.
+
+### Qué se hace
+
+El estado se calcula en la extensión, en un solo sitio (`src/estado-de-conexion.js`), con lo que se
+sabe de verdad. Conecta si su última prueba lo dijo, mientras sus claves sigan igual (decisión 146),
+o si un asistente la tiene conectada por MCP con el mismo nombre y aprobada (decisión 175). Seis
+estados, la propuesta de Jose más dos:
+
+| Círculo | Cuándo |
+|---|---|
+| rojo, contorno | nada puesto, o a medio hacer |
+| rojo, relleno | hay cosas, pero la prueba falla, la clave caducó o falta una que hace falta |
+| gris, contorno | hay cosas, y nadie lo ha probado |
+| naranja, relleno | conecta, pero hay algo que mirar: puede borrar, caduca o está fuera de sitio |
+| verde, contorno | conecta, y queda algo por poner |
+| verde, relleno | conecta, y está todo |
+
+- **Gris** porque la barra solo sabe que algo conecta si se ha probado: sin prueba no es verde, y
+  tampoco es justo que sea rojo.
+- **Naranja** sustituye al medio círculo ◐, con el mismo significado. No se usa para «se puede
+  poner algo más»: eso ya lo dice el verde con contorno.
+- **Relleno o contorno** dicen lo mismo que el color, para quien no distingue el rojo del verde, y
+  la frase de al lado lo dice con palabras. Los colores son los del tema del editor.
+- **Claves opcionales.** En el `.env.example`, `# opcional` en su línea o en el comentario de encima.
+  No cuentan como que faltan. El raíl `executive-lab` le pide al asistente marcarlas al conectar.
+  Sin marca, una vacía con la prueba en verde da verde con contorno, que es honesto.
+
+### Lo que no se ha comprobado
+
+El MCP se da por conectado porque está configurado y aprobado: la barra no puede probarlo. Si un
+servidor está puesto y no funciona, saldrá verde hasta que alguien lo note.

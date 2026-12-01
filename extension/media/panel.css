@@ -333,6 +333,16 @@ button.principal:hover { background: var(--acento); }
 
 button .icono { flex: none; font-size: 16px; line-height: 1; }
 
+/* El círculo de una conexión (decisión 208): color y forma vienen de su estado.
+   Los colores son los del tema del editor, así se ven bien en claro y en oscuro.
+   Relleno o contorno dicen lo mismo que el color, para quien no los distingue. */
+.circulo { display: inline-block; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid currentColor; vertical-align: middle; }
+.circulo.relleno { background: currentColor; }
+.circulo.rojo { color: var(--vscode-charts-red, #e5534b); }
+.circulo.verde { color: var(--vscode-charts-green, #3fb950); }
+.circulo.naranja { color: var(--vscode-charts-orange, #d18616); }
+.circulo.gris { color: var(--vscode-disabledForeground, #8b8b8b); }
+
 button .texto { flex: 1; }
 
 /* Un botón discreto, para lo que no es la tarea de hoy. */
