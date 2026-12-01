@@ -10556,3 +10556,56 @@ sencilla de la carpeta sigue sin escribir nada en los de usuario: esto va aparte
 ### Cómo se sabe
 
 Prueba «211: …» en `humo.js`: en rojo antes del código, en verde después.
+## 212. El instalador deja el modo sencillo de serie
+
+**01-12-2026.** Jose: «debe venir en modo sencillo por defecto el instalador. Es decir, que cuando instalas te deje el
+entorno en modo sencillo, y ya si quieres tú le das a ver el editor completo». Cambia la 187 para quien viene del
+instalador: allí la vista sencilla era una pregunta al montar.
+
+- **El instalador** pone `executiveLab.vistaSencilla: true` en los ajustes de usuario. El editor lo admite ahí (ámbito
+  de recurso). Toda carpeta que se abra sale en sencillo sin preguntar; «Ver el editor completo» escribe `false` en esa
+  carpeta y gana. Queda en la constancia: desinstalar lo quita si sigue como lo dejamos.
+- **También** `chat.disableAIFeatures: true`: fuera el chat de Copilot y lo de IA del editor. Con Claude o Codex al lado,
+  dos chats es no saber con cuál hablar. Un editor que no la conozca la ignora.
+- **Con la barra sola** nada cambia: sigue la pregunta de la 187. La barra no pone ninguna de las dos (decisiones 15 y 71).
+- **El modo sencillo suma seis ajustes**, pensados para quien no programa: los `.md` se abren ya leídos
+  (`workbench.editorAssociations`), el texto salta de línea (`editor.wordWrap`), se guarda solo (`files.autoSave`), una
+  carpeta por línea (`explorer.compactFolders: false`), más sangría en el árbol (`workbench.tree.indent: 16`) y sin la
+  pista de Copilot en el editor vacío (`workbench.editor.empty.hint`).
+
+Lo que se sabe y no se arregla: sin carpeta abierta el editor se ve entero, porque el modo sencillo vive en la carpeta. Y
+cada carpeta que se abra lleva el disfraz en su `.vscode/settings.json`.
+
+### Cómo se sabe
+
+Prueba «212: …» en `humo.js`: en rojo sin el código, en verde con él. `probar.sh` y `probar.ps1` miran las dos claves
+nuevas con su valor. La CI escribe en una carpeta de un VS Code de verdad cada ajuste del modo sencillo: si alguno no
+cupiera, falla.
+
+### Revisión (01-12-2026)
+
+El revisor encontró dos fallos y los reprodujo; arreglados:
+- **Solo la primera carpeta recibía el disfraz.** La versión del disfraz se contaba para todo el editor; con el
+  interruptor en los de usuario, la segunda carpeta decía «sencillo» con el editor entero. Ahora se cuenta por carpeta
+  (`workspaceState`) y la versión sube a 3, para que quien ya lo tenía reciba los seis ajustes nuevos.
+- **«Quitar de todo» se llevaba ajustes de usuario de la persona** (su guardado solo, su ajuste de línea…). Los seis
+  nuevos nunca se escribieron ahí, y ahí no se buscan.
+- Y sin carpeta, la barra ya no dice «sencillo».
+
+## 213. El alto contraste, a un clic al preparar la carpeta
+
+**Fecha:** 01-12-2026. **Pedido por:** Jose: «el tema de alto contraste como opción al preparar la carpeta, para quien
+lo prefiera pero que encaje con la marca de executive».
+
+- Un ajuste nuevo, `executiveLab.altoContraste`, por carpeta y apagado de fábrica.
+- Al preparar la carpeta, si está en vista sencilla, se pregunta **una vez**: «¿La prefieres en alto contraste?». Con
+  «No» no se escribe nada en la carpeta; solo se recuerda que ya se preguntó. Si la vista sencilla también se pregunta
+  (la barra sin instalador), el alto contraste va antes de ponerla, para que todo salga de una.
+- Es el alto contraste de VS Code, el de verdad, **del lado de la marca**: claro con Executive Lab (bordes negros y su
+  rojo), oscuro con una marca oscura. El acento de la marca va a bordes, botones, enlaces y cursor, oscurecido o
+  aclarado hasta 4,5:1. Los fondos suaves del modo sencillo no van: en alto contraste el fondo es blanco o negro.
+- Cambiarlo en los ajustes se nota sin reabrir. «Ver el editor completo» lo deja guardado para cuando vuelva;
+  «Quitar de todo» lo borra.
+- La barra ya se pintaba bien en alto contraste (`body.vscode-high-contrast` en `panel.css`): no cambia.
+
+**Revisión (01-12-2026).** Un revisor en frío no encontró bloqueantes y dejó dos arreglos, ya hechos. La prueba disparaba el cambio de tema a mano: ahora pasa por el aviso de cambio de ajustes de VS Code y comprueba que una ventana sin vista sencilla no recibe tema ni pierde sus colores. Y «Quitar de todo» ya no se lleva el alto contraste de los ajustes de usuario, porque la barra solo lo escribe en la carpeta. Quedan anotados dos detalles menores: una marca oscura con acento muy oscuro sale casi gris, y el botón no cambia al pasar el ratón.

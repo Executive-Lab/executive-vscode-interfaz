@@ -114,7 +114,7 @@ module.exports = {
       registrado.terminales.push(pestana);
       return pestana;
     },
-    showInformationMessage: async (m) => { registrado.mensajes.push(`INFO ${m}`); return guion.eleccion; },
+    showInformationMessage: async (m) => { registrado.mensajes.push(`INFO ${m}`); return typeof guion.eleccion === 'function' ? guion.eleccion(m) : guion.eleccion; },
     showWarningMessage: async (m) => { registrado.mensajes.push(`WARN ${m}`); return guion.eleccion; },
     showErrorMessage: async (m) => { registrado.mensajes.push(`ERROR ${m}`); return undefined; },
     showQuickPick: async (opciones) => {
