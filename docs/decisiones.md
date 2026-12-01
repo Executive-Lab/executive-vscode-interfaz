@@ -10591,3 +10591,21 @@ El revisor encontró dos fallos y los reprodujo; arreglados:
 - **«Quitar de todo» se llevaba ajustes de usuario de la persona** (su guardado solo, su ajuste de línea…). Los seis
   nuevos nunca se escribieron ahí, y ahí no se buscan.
 - Y sin carpeta, la barra ya no dice «sencillo».
+
+## 213. El alto contraste, a un clic al preparar la carpeta
+
+**Fecha:** 01-12-2026. **Pedido por:** Jose: «el tema de alto contraste como opción al preparar la carpeta, para quien
+lo prefiera pero que encaje con la marca de executive».
+
+- Un ajuste nuevo, `executiveLab.altoContraste`, por carpeta y apagado de fábrica.
+- Al preparar la carpeta, si está en vista sencilla, se pregunta **una vez**: «¿La prefieres en alto contraste?». Con
+  «No» no se escribe nada en la carpeta; solo se recuerda que ya se preguntó. Si la vista sencilla también se pregunta
+  (la barra sin instalador), el alto contraste va antes de ponerla, para que todo salga de una.
+- Es el alto contraste de VS Code, el de verdad, **del lado de la marca**: claro con Executive Lab (bordes negros y su
+  rojo), oscuro con una marca oscura. El acento de la marca va a bordes, botones, enlaces y cursor, oscurecido o
+  aclarado hasta 4,5:1. Los fondos suaves del modo sencillo no van: en alto contraste el fondo es blanco o negro.
+- Cambiarlo en los ajustes se nota sin reabrir. «Ver el editor completo» lo deja guardado para cuando vuelva;
+  «Quitar de todo» lo borra.
+- La barra ya se pintaba bien en alto contraste (`body.vscode-high-contrast` en `panel.css`): no cambia.
+
+**Revisión (01-12-2026).** Un revisor en frío no encontró bloqueantes y dejó dos arreglos, ya hechos. La prueba disparaba el cambio de tema a mano: ahora pasa por el aviso de cambio de ajustes de VS Code y comprueba que una ventana sin vista sencilla no recibe tema ni pierde sus colores. Y «Quitar de todo» ya no se lleva el alto contraste de los ajustes de usuario, porque la barra solo lo escribe en la carpeta. Quedan anotados dos detalles menores: una marca oscura con acento muy oscuro sale casi gris, y el botón no cambia al pasar el ratón.

@@ -23,6 +23,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const proyecto = require('./proyecto');
 const identidad = require('./identidad');
+const color = require('./color');
 
 const CLAVE_ESTADO = 'disfraz';
 // 3: los seis ajustes de la 212. Se cuenta por carpeta (decisión 212, revisión).
@@ -78,7 +79,79 @@ const clavesDeLaCarpeta = (contexto) => [
 
 function ajustes(contexto) {
   const base = JSON.parse(fs.readFileSync(path.join(contexto.extensionPath, 'media', 'disfraz.json'), 'utf8'));
-  return { ...base, ...laCaraDeLaEmpresa() };
+  const cara = laCaraDeLaEmpresa();
+  return quiereAltoContraste() ? { ...base, ...cara, ...elAltoContraste(laMarca()) } : { ...base, ...cara };
+}
+
+// ── El alto contraste, para quien lo prefiera (decisión 213) ──────────────
+//
+// Jose (01-12-2026): «el tema de alto contraste como opción al preparar la
+// carpeta, para quien lo prefiera pero que encaje con la marca de executive».
+//
+// Es el alto contraste de VS Code, el de verdad —el que está pensado para leer
+// bien—, del lado de la marca: claro con Executive Lab, oscuro con una marca
+// oscura. Encima, el acento de la marca en bordes, botones y enlaces, oscurecido
+// o aclarado hasta que se lea. Los fondos suaves del modo sencillo no van: en
+// alto contraste el fondo es blanco o negro, que es a lo que viene quien lo pide.
+const ALTO_CONTRASTE = 'executiveLab.altoContraste';
+const PREGUNTADO_ALTO_CONTRASTE = 'executiveLab.preguntadoAltoContraste';
+const ACENTO_EXECUTIVE = '#ec4429';
+const quiereAltoContraste = () => vscode.workspace.getConfiguration().get(ALTO_CONTRASTE) === true;
+
+function laMarca() {
+  try {
+    return require('./marca').leer() || null;
+  } catch {
+    return null;
+  }
+}
+
+function elAltoContraste(suya) {
+  const oscura = Boolean(suya && suya.oscura);
+  const fondo = oscura ? '#000000' : '#ffffff';
+  const texto = oscura ? '#ffffff' : '#000000';
+  const delaMarca = suya && suya.tokens && color.esColor(suya.tokens['--acento']) ? suya.tokens['--acento'] : ACENTO_EXECUTIVE;
+  const acento = color.hastaQueSeLea(delaMarca, fondo, 4.5) || texto;
+  // Letra blanca sobre el acento, como en la marca, siempre que se lea.
+  const sobre = color.contraste(acento, '#ffffff') >= 4.5 ? '#ffffff' : '#000000';
+  return {
+    'workbench.colorTheme': oscura ? 'Default High Contrast' : 'Default High Contrast Light',
+    'workbench.colorCustomizations': {
+      focusBorder: acento,
+      contrastActiveBorder: acento,
+      'activityBar.activeBorder': acento,
+      'activityBarBadge.background': acento,
+      'activityBarBadge.foreground': sobre,
+      'badge.background': acento,
+      'badge.foreground': sobre,
+      'button.background': acento,
+      'button.foreground': sobre,
+      'button.hoverBackground': acento,
+      'progressBar.background': acento,
+      'textLink.foreground': acento,
+      'textLink.activeForeground': acento,
+      'tab.activeBorderTop': acento,
+      'editorCursor.foreground': acento,
+      'titleBar.activeBackground': fondo,
+      'titleBar.activeForeground': texto,
+    },
+  };
+}
+
+// Pone el tema que toca —el de siempre o el alto contraste— en esta carpeta, si
+// está en vista sencilla. El tema cambia en caliente: no hace falta reabrir.
+async function ponerElTema(contexto, salida) {
+  if (!hayCarpeta() || !quiereVistaSencilla()) return false;
+  const todos = ajustes(contexto);
+  const configuracion = vscode.workspace.getConfiguration();
+  for (const clave of ['workbench.colorTheme', 'workbench.colorCustomizations']) {
+    try {
+      await configuracion.update(clave, todos[clave], vscode.ConfigurationTarget.Workspace);
+    } catch (error) {
+      salida.appendLine(`[disfraz] ${clave} no admite ámbito de carpeta: ${error.message}`);
+    }
+  }
+  return true;
 }
 
 // ── El disfraz también se pone la cara de la empresa ──────────────────────
@@ -221,8 +294,10 @@ async function quitar(contexto, salida) {
   // ajustes de usuario lo pone el instalador, y lo quita al desinstalar.
   // Y lo que la barra nunca escribió en los de usuario tampoco se quita de ahí:
   // si la persona tiene su guardado solo o su ajuste de línea, son suyos.
-  const deLaCarpeta = new Set([...YA_NO_VAN_EN_LA_CARPETA, ...NUNCA_EN_LOS_DE_USUARIO]);
-  for (const clave of [CLAVE_INTERRUPTOR, ...Object.keys(ajustes(contexto)), ...YA_NO_VAN_EN_LA_CARPETA]) {
+  // El alto contraste (decisión 213) la barra solo lo escribe en la carpeta: si
+  // alguien lo puso en los suyos para todo VS Code, es suyo (revisión de la 213).
+  const deLaCarpeta = new Set([...YA_NO_VAN_EN_LA_CARPETA, ...NUNCA_EN_LOS_DE_USUARIO, ALTO_CONTRASTE]);
+  for (const clave of [CLAVE_INTERRUPTOR, ALTO_CONTRASTE, ...Object.keys(ajustes(contexto)), ...YA_NO_VAN_EN_LA_CARPETA]) {
     for (const ambito of [vscode.ConfigurationTarget.Workspace, vscode.ConfigurationTarget.Global]) {
       if (deLaCarpeta.has(clave) && ambito !== vscode.ConfigurationTarget.Workspace) continue;
       try {
@@ -324,6 +399,10 @@ async function proponerReabrir(mensaje) {
 
 module.exports = {
   aplicar,
+  ponerElTema,
+  quiereAltoContraste,
+  ALTO_CONTRASTE,
+  PREGUNTADO_ALTO_CONTRASTE,
   esUnaEmpresa,
   quiereVistaSencilla,
   CLAVE_INTERRUPTOR,
