@@ -23,9 +23,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const proyecto = require('./proyecto');
 const identidad = require('./identidad');
+const color = require('./color');
 
 const CLAVE_ESTADO = 'disfraz';
-const VERSION = 2;
+// 3: los seis ajustes de la 212. Se cuenta por carpeta (decisión 212, revisión).
+const VERSION = 3;
 
 // Estas no admiten ámbito de carpeta: VS Code las declara de ámbito de
 // programa, así que valen para todas las ventanas a la vez. **Las pone el
@@ -63,6 +65,13 @@ const SOLO_DEL_INSTALADOR = [
 // no se quita de aquí se queda escrito para siempre (lo que pasó con el zoom,
 // decisión 71).
 const YA_NO_VAN_EN_LA_CARPETA = ['claudeCode.hideOnboarding'];
+
+// Lo que el disfraz suma desde la 212: nunca se escribió en los ajustes de
+// usuario, así que la salida de emergencia no lo busca ahí.
+const NUNCA_EN_LOS_DE_USUARIO = [
+  'workbench.editorAssociations', 'editor.wordWrap', 'files.autoSave',
+  'explorer.compactFolders', 'workbench.tree.indent', 'workbench.editor.empty.hint',
+];
 const clavesDeLaCarpeta = (contexto) => [
   ...Object.keys(ajustes(contexto)).filter((c) => !SOLO_DEL_INSTALADOR.includes(c)),
   ...YA_NO_VAN_EN_LA_CARPETA,
@@ -70,7 +79,79 @@ const clavesDeLaCarpeta = (contexto) => [
 
 function ajustes(contexto) {
   const base = JSON.parse(fs.readFileSync(path.join(contexto.extensionPath, 'media', 'disfraz.json'), 'utf8'));
-  return { ...base, ...laCaraDeLaEmpresa() };
+  const cara = laCaraDeLaEmpresa();
+  return quiereAltoContraste() ? { ...base, ...cara, ...elAltoContraste(laMarca()) } : { ...base, ...cara };
+}
+
+// ── El alto contraste, para quien lo prefiera (decisión 213) ──────────────
+//
+// Jose (01-12-2026): «el tema de alto contraste como opción al preparar la
+// carpeta, para quien lo prefiera pero que encaje con la marca de executive».
+//
+// Es el alto contraste de VS Code, el de verdad —el que está pensado para leer
+// bien—, del lado de la marca: claro con Executive Lab, oscuro con una marca
+// oscura. Encima, el acento de la marca en bordes, botones y enlaces, oscurecido
+// o aclarado hasta que se lea. Los fondos suaves del modo sencillo no van: en
+// alto contraste el fondo es blanco o negro, que es a lo que viene quien lo pide.
+const ALTO_CONTRASTE = 'executiveLab.altoContraste';
+const PREGUNTADO_ALTO_CONTRASTE = 'executiveLab.preguntadoAltoContraste';
+const ACENTO_EXECUTIVE = '#ec4429';
+const quiereAltoContraste = () => vscode.workspace.getConfiguration().get(ALTO_CONTRASTE) === true;
+
+function laMarca() {
+  try {
+    return require('./marca').leer() || null;
+  } catch {
+    return null;
+  }
+}
+
+function elAltoContraste(suya) {
+  const oscura = Boolean(suya && suya.oscura);
+  const fondo = oscura ? '#000000' : '#ffffff';
+  const texto = oscura ? '#ffffff' : '#000000';
+  const delaMarca = suya && suya.tokens && color.esColor(suya.tokens['--acento']) ? suya.tokens['--acento'] : ACENTO_EXECUTIVE;
+  const acento = color.hastaQueSeLea(delaMarca, fondo, 4.5) || texto;
+  // Letra blanca sobre el acento, como en la marca, siempre que se lea.
+  const sobre = color.contraste(acento, '#ffffff') >= 4.5 ? '#ffffff' : '#000000';
+  return {
+    'workbench.colorTheme': oscura ? 'Default High Contrast' : 'Default High Contrast Light',
+    'workbench.colorCustomizations': {
+      focusBorder: acento,
+      contrastActiveBorder: acento,
+      'activityBar.activeBorder': acento,
+      'activityBarBadge.background': acento,
+      'activityBarBadge.foreground': sobre,
+      'badge.background': acento,
+      'badge.foreground': sobre,
+      'button.background': acento,
+      'button.foreground': sobre,
+      'button.hoverBackground': acento,
+      'progressBar.background': acento,
+      'textLink.foreground': acento,
+      'textLink.activeForeground': acento,
+      'tab.activeBorderTop': acento,
+      'editorCursor.foreground': acento,
+      'titleBar.activeBackground': fondo,
+      'titleBar.activeForeground': texto,
+    },
+  };
+}
+
+// Pone el tema que toca —el de siempre o el alto contraste— en esta carpeta, si
+// está en vista sencilla. El tema cambia en caliente: no hace falta reabrir.
+async function ponerElTema(contexto, salida) {
+  if (!hayCarpeta() || !quiereVistaSencilla()) return false;
+  const todos = ajustes(contexto);
+  const configuracion = vscode.workspace.getConfiguration();
+  for (const clave of ['workbench.colorTheme', 'workbench.colorCustomizations']) {
+    try {
+      await configuracion.update(clave, todos[clave], vscode.ConfigurationTarget.Workspace);
+    } catch (error) {
+      salida.appendLine(`[disfraz] ${clave} no admite ámbito de carpeta: ${error.message}`);
+    }
+  }
+  return true;
 }
 
 // ── El disfraz también se pone la cara de la empresa ──────────────────────
@@ -135,6 +216,11 @@ function estado(contexto) {
   return contexto.globalState.get(CLAVE_ESTADO) || { version: 0, pendientes: null, quitado: false };
 }
 
+// Lo que ya se puso, carpeta a carpeta. Con el interruptor en los ajustes de
+// usuario (decisión 212), una versión contada para todo el editor dejaba sin
+// disfraz a la segunda carpeta: la primera ya había «puesto la versión».
+const deEstaCarpeta = (contexto) => (contexto.workspaceState && contexto.workspaceState.get(CLAVE_ESTADO)) || { version: 0, pendientes: null };
+
 // ------------------------------------------------------------------- la base
 
 // Aplica lo que falte. Devuelve cuántas claves cambiaron y cuáles no pudieron.
@@ -143,11 +229,12 @@ async function aplicar(contexto, salida, { forzar = false } = {}) {
   if (antes.quitado && !forzar) return { primeraVez: false, aplicadas: 0, pendientes: [] };
 
   const todos = ajustes(contexto);
-  const primeraVez = antes.version !== VERSION || forzar;
+  const carpeta = deEstaCarpeta(contexto);
+  const primeraVez = carpeta.version !== VERSION || forzar;
   // Las pendientes de antes que ya no son del disfraz se olvidan: la vista
   // enfocada de Claude, por ejemplo, se quedaba pendiente en cada arranque
   // porque en la carpeta no cabe (decisión 163).
-  const claves = primeraVez ? Object.keys(todos) : (antes.pendientes || []).filter((c) => c in todos);
+  const claves = primeraVez ? Object.keys(todos) : (carpeta.pendientes || []).filter((c) => c in todos);
   if (!claves.length) {
     if ((antes.pendientes || []).length) await contexto.globalState.update(CLAVE_ESTADO, { ...antes, pendientes: [] });
     return { primeraVez: false, aplicadas: 0, pendientes: [] };
@@ -189,6 +276,7 @@ async function aplicar(contexto, salida, { forzar = false } = {}) {
   }
 
   await contexto.globalState.update(CLAVE_ESTADO, { version: VERSION, pendientes, quitado: false });
+  if (contexto.workspaceState) await contexto.workspaceState.update(CLAVE_ESTADO, { version: VERSION, pendientes });
   return { primeraVez, aplicadas: cambiadas, pendientes };
 }
 
@@ -204,8 +292,12 @@ async function quitar(contexto, salida) {
   //
   // Lo que ya no va en la carpeta (decisión 163) se quita solo de ella: en los
   // ajustes de usuario lo pone el instalador, y lo quita al desinstalar.
-  const deLaCarpeta = new Set(YA_NO_VAN_EN_LA_CARPETA);
-  for (const clave of [CLAVE_INTERRUPTOR, ...Object.keys(ajustes(contexto)), ...YA_NO_VAN_EN_LA_CARPETA]) {
+  // Y lo que la barra nunca escribió en los de usuario tampoco se quita de ahí:
+  // si la persona tiene su guardado solo o su ajuste de línea, son suyos.
+  // El alto contraste (decisión 213) la barra solo lo escribe en la carpeta: si
+  // alguien lo puso en los suyos para todo VS Code, es suyo (revisión de la 213).
+  const deLaCarpeta = new Set([...YA_NO_VAN_EN_LA_CARPETA, ...NUNCA_EN_LOS_DE_USUARIO, ALTO_CONTRASTE]);
+  for (const clave of [CLAVE_INTERRUPTOR, ALTO_CONTRASTE, ...Object.keys(ajustes(contexto)), ...YA_NO_VAN_EN_LA_CARPETA]) {
     for (const ambito of [vscode.ConfigurationTarget.Workspace, vscode.ConfigurationTarget.Global]) {
       if (deLaCarpeta.has(clave) && ambito !== vscode.ConfigurationTarget.Workspace) continue;
       try {
@@ -243,14 +335,16 @@ const esUnaEmpresa = () => proyecto.existe('.rsc.json');
 // Quien tenga la extensión puesta y abra cualquier otra cosa —o un arnés que
 // quiera ver entero— se encuentra su editor tal y como lo tiene.
 //
-// Lo enciende el instalador en la carpeta que crea (ahí el alumno no tiene
-// que saber que existe), o el propio alumno desde la barra.
+// Lo enciende el instalador en los ajustes de usuario (decisión 212): toda
+// carpeta sale en sencillo, y «Ver el editor completo» lo apaga en esa. Con la
+// barra sola, se pregunta al montar (decisión 187) o lo enciende la persona.
 const CLAVE_INTERRUPTOR = 'executiveLab.vistaSencilla';
 
 const quiereVistaSencilla = () => vscode.workspace.getConfiguration().get(CLAVE_INTERRUPTOR) === true;
 
 // En qué está esta ventana, según el interruptor de la carpeta.
-const modoDeEstaVentana = () => (quiereVistaSencilla() ? 'sencillo' : 'avanzado');
+// Sin carpeta no hay disfraz, aunque el interruptor venga de los de usuario.
+const modoDeEstaVentana = () => (hayCarpeta() && quiereVistaSencilla() ? 'sencillo' : 'avanzado');
 
 // Apaga el interruptor de ESTA carpeta y quita de ella lo que escribimos.
 async function verEditorCompleto(contexto, salida) {
@@ -305,6 +399,10 @@ async function proponerReabrir(mensaje) {
 
 module.exports = {
   aplicar,
+  ponerElTema,
+  quiereAltoContraste,
+  ALTO_CONTRASTE,
+  PREGUNTADO_ALTO_CONTRASTE,
   esUnaEmpresa,
   quiereVistaSencilla,
   CLAVE_INTERRUPTOR,

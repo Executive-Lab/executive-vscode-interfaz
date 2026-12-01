@@ -51,6 +51,15 @@ const DEL_EDITOR = {
   // Al poner Claude o Codex con el editor abierto, se abría su guía de
   // primeros pasos. Es de máquina: por carpeta no hace nada.
   'workbench.welcomePage.walkthroughs.openOnInstall': false,
+  // Decisión 212. Jose (01-12-2026): «debe venir en modo sencillo por defecto
+  // el instalador». El interruptor de la barra en los de usuario: toda carpeta
+  // que se abra sale en vista sencilla, y «Ver el editor completo» lo apaga en
+  // esa carpeta. El editor lo admite aquí (ámbito de recurso).
+  'executiveLab.vistaSencilla': true,
+  // Fuera el chat de Copilot y lo de IA del propio editor: con Claude o Codex al
+  // lado, dos chats es no saber con cuál hablar. Un editor viejo que no la
+  // conozca la ignora.
+  'chat.disableAIFeatures': true,
 };
 
 // Con Claude: cada botón de la barra le habla por su enlace, y el editor pide

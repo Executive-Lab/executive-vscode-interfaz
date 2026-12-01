@@ -137,6 +137,8 @@ Comprobar 'lo del editor y lo del asistente estan puestos, con su valor y apunta
     'extensions.ignoreRecommendations' = 'true'
     'workbench.startupEditor' = '"none"'
     'workbench.welcomePage.walkthroughs.openOnInstall' = 'false'
+    'executiveLab.vistaSencilla' = 'true'
+    'chat.disableAIFeatures' = 'true'
   }
   if ($conClaude) {
     $esperado['extensions.confirmedUriHandlerExtensionIds'] = '["anthropic.claude-code"]'

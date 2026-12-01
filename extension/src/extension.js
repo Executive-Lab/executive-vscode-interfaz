@@ -4664,16 +4664,39 @@ ${cabecera}
   // solo está mirando cómo funciona esto. Sin pregunta si ya está así.
   async preguntarLaVistaSencilla(hecho) {
     try {
-      if (disfraz.quiereVistaSencilla()) return;
+      if (disfraz.quiereVistaSencilla()) {
+        if (await this.preguntarElAltoContraste()) await disfraz.ponerElTema(this.contexto, this.salida);
+        return;
+      }
       const sencilla = await vscode.window.showInformationMessage(
         `${hecho.mensaje} ¿Dejo esta ventana en vista sencilla, sin barras ni ficheros a la vista?`,
         'Sí, más sencillo',
         'No, déjala como está',
       );
-      if (sencilla === 'Sí, más sencillo') await this.modoSencillo();
+      if (sencilla !== 'Sí, más sencillo') return;
+      // Antes de ponerla, así sale todo de una (decisión 213).
+      await this.preguntarElAltoContraste();
+      await this.modoSencillo();
     } catch (error) {
       this.salida.appendLine(`[vistaSencilla] ${error.message}`); // diccionario: interno
     }
+  }
+
+  // Decisión 213: el alto contraste, a un clic, una vez por carpeta. Con «No» no
+  // se escribe nada en la carpeta: se recuerda que ya se preguntó. Devuelve true
+  // si lo ha encendido.
+  async preguntarElAltoContraste() {
+    const estado = this.contexto.workspaceState;
+    if (!estado || estado.get(disfraz.PREGUNTADO_ALTO_CONTRASTE) || disfraz.quiereAltoContraste()) return false;
+    await estado.update(disfraz.PREGUNTADO_ALTO_CONTRASTE, true);
+    const respuesta = await vscode.window.showInformationMessage(
+      '¿La prefieres en alto contraste? Letras y bordes más marcados, con el color de tu marca. Se cambia cuando quieras en los ajustes.',
+      'Sí, alto contraste',
+      'No, así está bien',
+    );
+    if (respuesta !== 'Sí, alto contraste') return false;
+    await vscode.workspace.getConfiguration().update(disfraz.ALTO_CONTRASTE, true, vscode.ConfigurationTarget.Workspace);
+    return true;
   }
 
   // La copia sola, dicha una vez al montar (decisión 181). Va encendida de fábrica
@@ -5064,6 +5087,12 @@ function activate(contexto) {
 
   // El ajuste del asistente, cambiado con la barra abierta, se nota sin recargar
   // (decisión 158). Devuelve la promesa solo para que la prueba la pueda esperar.
+  // El alto contraste, cambiado en los ajustes, se nota sin reabrir (decisión 213).
+  contexto.subscriptions.push(vscode.workspace.onDidChangeConfiguration((cambio) => {
+    if (!cambio || typeof cambio.affectsConfiguration !== 'function' || !cambio.affectsConfiguration(disfraz.ALTO_CONTRASTE)) return undefined;
+    return disfraz.ponerElTema(contexto, salida).catch((e) => salida.appendLine(`[disfraz] ${e.message}`)); // diccionario: interno
+  }));
+
   contexto.subscriptions.push(vscode.workspace.onDidChangeConfiguration((cambio) => {
     if (!cambio || typeof cambio.affectsConfiguration !== 'function' || !cambio.affectsConfiguration(asistentes.AJUSTE)) return undefined;
     return panel.alCambiarElAjuste().catch((e) => salida.appendLine(`[asistente] ${e.message}`)); // diccionario: interno
