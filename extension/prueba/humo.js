@@ -22226,16 +22226,33 @@ exec git "$@"
     // Con el interruptor en los de usuario, como lo deja el instalador.
     const salida = vscode.window.createOutputChannel();
     const { ajustes } = vscode.registrado;
-    const antes = { global: { ...ajustes.global }, workspace: { ...ajustes.workspace }, estado: contexto.globalState.get('disfraz'), eleccion: vscode.guion.eleccion };
+    const antes = { global: { ...ajustes.global }, workspace: { ...ajustes.workspace }, estado: contexto.globalState.get('disfraz'), deLaCarpeta: contexto.workspaceState.get('disfraz'), eleccion: vscode.guion.eleccion };
     try {
       ajustes.global = { [disfraz.CLAVE_INTERRUPTOR]: true };
       ajustes.workspace = {};
       await contexto.globalState.update('disfraz', undefined);
+      await contexto.workspaceState.update('disfraz', undefined);
       assert.equal(disfraz.quiereVistaSencilla(), true);
       const hecho = await disfraz.aplicar(contexto, salida);
       assert.ok(hecho.aplicadas > 20, `una carpeta nueva no sale en sencillo: ${hecho.aplicadas} ajustes`);
       assert.equal(ajustes.workspace['files.autoSave'], 'afterDelay');
       assert.ok(!(disfraz.CLAVE_INTERRUPTOR in ajustes.workspace), 'se escribe el interruptor en la carpeta cuando ya venía de los de usuario');
+
+      // Otra carpeta nueva, con lo de la primera ya hecho: también sale en sencillo
+      // (revisión de la 212: la versión se contaba para todo el editor).
+      ajustes.workspace = {};
+      await contexto.workspaceState.update('disfraz', undefined);
+      const otra = await disfraz.aplicar(contexto, salida);
+      assert.ok(otra.aplicadas > 20, `la segunda carpeta no sale en sencillo: ${otra.aplicadas} ajustes`);
+
+      // Sin carpeta, la barra no dice «sencillo»: no hay dónde ponerlo.
+      const raiz = vscode.guion.raiz;
+      vscode.guion.raiz = null;
+      try {
+        assert.equal(disfraz.modoDeEstaVentana(), 'avanzado', 'sin carpeta dice «sencillo» con el editor entero');
+      } finally {
+        vscode.guion.raiz = raiz;
+      }
 
       // Ya en sencillo: al montar no se pregunta.
       const mensajes = vscode.registrado.mensajes.length;
@@ -22248,12 +22265,21 @@ exec git "$@"
       assert.equal(completo.ok, true, completo.mensaje);
       assert.equal(disfraz.quiereVistaSencilla(), false, 'el editor completo no gana al interruptor de los de usuario');
       assert.equal(ajustes.global[disfraz.CLAVE_INTERRUPTOR], true, 'el editor completo apaga el modo sencillo en todas las carpetas');
-      assert.ok(!('files.autoSave' in ajustes.workspace), 'el editor completo deja lo nuestro en la carpeta');
+      for (const clave of ['workbench.editorAssociations', 'editor.wordWrap', 'files.autoSave', 'explorer.compactFolders', 'workbench.tree.indent', 'workbench.editor.empty.hint']) {
+        assert.ok(!(clave in ajustes.workspace), `el editor completo deja ${clave} en la carpeta`);
+      }
+
+      // «Quitar de todo» no se lleva lo que la persona tiene en sus ajustes de usuario.
+      ajustes.global = { [disfraz.CLAVE_INTERRUPTOR]: true, 'files.autoSave': 'off', 'editor.wordWrap': 'off', 'workbench.editorAssociations': { '*.png': 'otro' } };
+      await disfraz.quitar(contexto, salida);
+      assert.deepEqual(ajustes.global, { 'files.autoSave': 'off', 'editor.wordWrap': 'off', 'workbench.editorAssociations': { '*.png': 'otro' } },
+        '«Quitar de todo» se lleva ajustes suyos que la barra nunca puso');
       return 'interruptor y sin Copilot, solo del instalador · seis ajustes nuevos · carpeta nueva en sencillo, sin preguntar · el editor completo, solo en esa';
     } finally {
       ajustes.global = antes.global;
       ajustes.workspace = antes.workspace;
       await contexto.globalState.update('disfraz', antes.estado);
+      await contexto.workspaceState.update('disfraz', antes.deLaCarpeta);
       vscode.guion.eleccion = antes.eleccion;
     }
   });

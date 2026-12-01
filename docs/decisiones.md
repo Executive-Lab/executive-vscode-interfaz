@@ -10581,3 +10581,13 @@ cada carpeta que se abra lleva el disfraz en su `.vscode/settings.json`.
 Prueba «212: …» en `humo.js`: en rojo sin el código, en verde con él. `probar.sh` y `probar.ps1` miran las dos claves
 nuevas con su valor. La CI escribe en una carpeta de un VS Code de verdad cada ajuste del modo sencillo: si alguno no
 cupiera, falla.
+
+### Revisión (01-12-2026)
+
+El revisor encontró dos fallos y los reprodujo; arreglados:
+- **Solo la primera carpeta recibía el disfraz.** La versión del disfraz se contaba para todo el editor; con el
+  interruptor en los de usuario, la segunda carpeta decía «sencillo» con el editor entero. Ahora se cuenta por carpeta
+  (`workspaceState`) y la versión sube a 3, para que quien ya lo tenía reciba los seis ajustes nuevos.
+- **«Quitar de todo» se llevaba ajustes de usuario de la persona** (su guardado solo, su ajuste de línea…). Los seis
+  nuevos nunca se escribieron ahí, y ahí no se buscan.
+- Y sin carpeta, la barra ya no dice «sencillo».

@@ -25,7 +25,8 @@ const proyecto = require('./proyecto');
 const identidad = require('./identidad');
 
 const CLAVE_ESTADO = 'disfraz';
-const VERSION = 2;
+// 3: los seis ajustes de la 212. Se cuenta por carpeta (decisión 212, revisión).
+const VERSION = 3;
 
 // Estas no admiten ámbito de carpeta: VS Code las declara de ámbito de
 // programa, así que valen para todas las ventanas a la vez. **Las pone el
@@ -63,6 +64,13 @@ const SOLO_DEL_INSTALADOR = [
 // no se quita de aquí se queda escrito para siempre (lo que pasó con el zoom,
 // decisión 71).
 const YA_NO_VAN_EN_LA_CARPETA = ['claudeCode.hideOnboarding'];
+
+// Lo que el disfraz suma desde la 212: nunca se escribió en los ajustes de
+// usuario, así que la salida de emergencia no lo busca ahí.
+const NUNCA_EN_LOS_DE_USUARIO = [
+  'workbench.editorAssociations', 'editor.wordWrap', 'files.autoSave',
+  'explorer.compactFolders', 'workbench.tree.indent', 'workbench.editor.empty.hint',
+];
 const clavesDeLaCarpeta = (contexto) => [
   ...Object.keys(ajustes(contexto)).filter((c) => !SOLO_DEL_INSTALADOR.includes(c)),
   ...YA_NO_VAN_EN_LA_CARPETA,
@@ -135,6 +143,11 @@ function estado(contexto) {
   return contexto.globalState.get(CLAVE_ESTADO) || { version: 0, pendientes: null, quitado: false };
 }
 
+// Lo que ya se puso, carpeta a carpeta. Con el interruptor en los ajustes de
+// usuario (decisión 212), una versión contada para todo el editor dejaba sin
+// disfraz a la segunda carpeta: la primera ya había «puesto la versión».
+const deEstaCarpeta = (contexto) => (contexto.workspaceState && contexto.workspaceState.get(CLAVE_ESTADO)) || { version: 0, pendientes: null };
+
 // ------------------------------------------------------------------- la base
 
 // Aplica lo que falte. Devuelve cuántas claves cambiaron y cuáles no pudieron.
@@ -143,11 +156,12 @@ async function aplicar(contexto, salida, { forzar = false } = {}) {
   if (antes.quitado && !forzar) return { primeraVez: false, aplicadas: 0, pendientes: [] };
 
   const todos = ajustes(contexto);
-  const primeraVez = antes.version !== VERSION || forzar;
+  const carpeta = deEstaCarpeta(contexto);
+  const primeraVez = carpeta.version !== VERSION || forzar;
   // Las pendientes de antes que ya no son del disfraz se olvidan: la vista
   // enfocada de Claude, por ejemplo, se quedaba pendiente en cada arranque
   // porque en la carpeta no cabe (decisión 163).
-  const claves = primeraVez ? Object.keys(todos) : (antes.pendientes || []).filter((c) => c in todos);
+  const claves = primeraVez ? Object.keys(todos) : (carpeta.pendientes || []).filter((c) => c in todos);
   if (!claves.length) {
     if ((antes.pendientes || []).length) await contexto.globalState.update(CLAVE_ESTADO, { ...antes, pendientes: [] });
     return { primeraVez: false, aplicadas: 0, pendientes: [] };
@@ -189,6 +203,7 @@ async function aplicar(contexto, salida, { forzar = false } = {}) {
   }
 
   await contexto.globalState.update(CLAVE_ESTADO, { version: VERSION, pendientes, quitado: false });
+  if (contexto.workspaceState) await contexto.workspaceState.update(CLAVE_ESTADO, { version: VERSION, pendientes });
   return { primeraVez, aplicadas: cambiadas, pendientes };
 }
 
@@ -204,7 +219,9 @@ async function quitar(contexto, salida) {
   //
   // Lo que ya no va en la carpeta (decisión 163) se quita solo de ella: en los
   // ajustes de usuario lo pone el instalador, y lo quita al desinstalar.
-  const deLaCarpeta = new Set(YA_NO_VAN_EN_LA_CARPETA);
+  // Y lo que la barra nunca escribió en los de usuario tampoco se quita de ahí:
+  // si la persona tiene su guardado solo o su ajuste de línea, son suyos.
+  const deLaCarpeta = new Set([...YA_NO_VAN_EN_LA_CARPETA, ...NUNCA_EN_LOS_DE_USUARIO]);
   for (const clave of [CLAVE_INTERRUPTOR, ...Object.keys(ajustes(contexto)), ...YA_NO_VAN_EN_LA_CARPETA]) {
     for (const ambito of [vscode.ConfigurationTarget.Workspace, vscode.ConfigurationTarget.Global]) {
       if (deLaCarpeta.has(clave) && ambito !== vscode.ConfigurationTarget.Workspace) continue;
@@ -251,7 +268,8 @@ const CLAVE_INTERRUPTOR = 'executiveLab.vistaSencilla';
 const quiereVistaSencilla = () => vscode.workspace.getConfiguration().get(CLAVE_INTERRUPTOR) === true;
 
 // En qué está esta ventana, según el interruptor de la carpeta.
-const modoDeEstaVentana = () => (quiereVistaSencilla() ? 'sencillo' : 'avanzado');
+// Sin carpeta no hay disfraz, aunque el interruptor venga de los de usuario.
+const modoDeEstaVentana = () => (hayCarpeta() && quiereVistaSencilla() ? 'sencillo' : 'avanzado');
 
 // Apaga el interruptor de ESTA carpeta y quita de ella lo que escribimos.
 async function verEditorCompleto(contexto, salida) {
