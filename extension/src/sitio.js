@@ -23,9 +23,16 @@
 // no hace falta que el nombre esté en esta lista: basta con que sea el del
 // repositorio de su versión y esté en una de nuestras `CUENTAS` (ver
 // `version.js`).
+//
+// El 30 de noviembre de 2026 volvió a la cuenta de Jose: `minarkap/executive-vscode-interfaz`
+// (decisión 210). Las barras ya puestas siguen preguntando a la organización:
+// GitHub contesta a esa dirección con un 301 en las lecturas y un 307 en los
+// envíos (las incidencias de «Algo va mal»), que conserva el envío y la clave.
+// Y el paquete vale porque es el del repositorio de su release y `minarkap` es
+// una de nuestras `CUENTAS`. Se comprobó contra GitHub ese día.
 
-const REPO = 'Executive-Lab/executive-vscode-interfaz';
-const SITIOS = ['minarkap/executive-lab-interfaz', 'Executive-Lab/executive-lab-interfaz', 'Executive-Lab/executive-vscode-interfaz'];
+const REPO = 'minarkap/executive-vscode-interfaz';
+const SITIOS = ['minarkap/executive-lab-interfaz', 'Executive-Lab/executive-lab-interfaz', 'Executive-Lab/executive-vscode-interfaz', 'minarkap/executive-vscode-interfaz'];
 const QUIEN_PUBLICA = 'minarkap';
 // Cómo se llama la barra (`publisher.name` de su `package.json`). Cada uno puede
 // hacerse la suya a partir de esta, y una copia con otro nombre no tiene que

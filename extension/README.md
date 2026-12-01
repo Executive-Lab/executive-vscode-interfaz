@@ -6,7 +6,7 @@ la vista, sin rutas, sin terminal y sin la palabra «commit».
 Está pensada para gente de pyme que no programa —y que a veces tiene poca soltura con el ordenador—
 y se apoya en [RSC](https://github.com/ericrisco/rsc-harness), que es quien monta el arnés de verdad.
 
-![La barra lateral](https://raw.githubusercontent.com/Executive-Lab/executive-vscode-interfaz/main/docs/panel.png)
+![La barra lateral](https://raw.githubusercontent.com/minarkap/executive-vscode-interfaz/main/docs/panel.png)
 
 ## Qué hace
 
@@ -46,7 +46,7 @@ el arnés viaja en la propia extensión.
 ## Cómo se instala
 
 La barra no está en la tienda de extensiones del editor: se instala desde su `.vsix`. Descárgalo de
-[la última release](https://github.com/Executive-Lab/executive-vscode-interfaz/releases/latest) y
+[la última release](https://github.com/minarkap/executive-vscode-interfaz/releases/latest) y
 arrástralo a VS Code, o `Ctrl+Shift+P` → *Extensions: Install from VSIX*. Después se pone al día sola.
 
 ## 🤖 Para agentes: «instálame esto»
@@ -56,7 +56,7 @@ que hay que hacer. **Pregunta antes de ejecutar nada** y no des por supuesta nin
 
 ```bash
 # 1. La extensión, desde el .vsix de la última release
-gh release download --repo Executive-Lab/executive-vscode-interfaz --pattern '*.vsix' --dir /tmp
+gh release download --repo minarkap/executive-vscode-interfaz --pattern '*.vsix' --dir /tmp
 code --install-extension /tmp/executive-lab-*.vsix --force
 ```
 

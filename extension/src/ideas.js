@@ -503,7 +503,11 @@ function lasClaves(resumen, catalogo = []) {
   return {
     programas: suyos.map((g) => comoSeLlama(g.herramienta)),
     porMontar,
-    sinDueno: (resumen.sinDueno || []).length,
+    // Las que no dicen de quién son. Las que tienen prefijo y no son de ningún
+    // programa (`DEBUG_MODE`, un ajuste de una aplicación) no cuentan: desde la
+    // 209 el reparto las deja sin dueño en vez de inventarles una herramienta, y
+    // aquí nunca contaron (revisión de corrección, 2).
+    sinDueno: (resumen.sinDueno || []).filter((x) => !require('./sueltas').prefijoDe(x.nombre)).length,
     ficheros: (resumen.ficherosDeAcceso || []).length,
   };
 }

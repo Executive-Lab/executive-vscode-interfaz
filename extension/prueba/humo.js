@@ -1978,7 +1978,7 @@ contraseña de entrar: es una llave aparte que se puede anular sin tocar la cuen
       };
       assert.deepEqual(await avisosM.mandar({ titulo: 'Un título', cuerpo: 'Un cuerpo' }, 'clave-de-prueba'),
         { ok: true, numero: 7, url: 'https://github.com/minarkap/executive-lab-interfaz/issues/7' });
-      assert.equal(pedidas[0].url, 'https://api.github.com/repos/Executive-Lab/executive-vscode-interfaz/issues');
+      assert.equal(pedidas[0].url, 'https://api.github.com/repos/minarkap/executive-vscode-interfaz/issues');
       assert.equal(pedidas[0].opciones.method, 'POST');
       assert.equal(pedidas[0].opciones.headers.Authorization, 'Bearer clave-de-prueba');
       assert.deepEqual(JSON.parse(pedidas[0].opciones.body), { title: 'Un título', body: 'Un cuerpo' }, 'le pone etiquetas o algo más');
@@ -9165,10 +9165,14 @@ exec git "$@"
       assert.ok(porNombre.REPLICATE.claves.includes('REPLICATE_API_KEY'));
       assert.ok(!porNombre.PEXELS.existe, 'PEXELS no la tiene: por montar');
       assert.ok(porNombre.BUFFER, 'el prefijo del framework no tapa al proveedor');
-      assert.ok(porNombre.TELEGRAM && porNombre.DRIVE, 'y los demás salen por su prefijo');
+      assert.ok(porNombre.TELEGRAM, 'y los demás salen por su prefijo');
       assert.ok(hay.sinDueno.some((x) => x.nombre === 'PORT'), 'lo que no dice de quién es se pregunta');
       assert.ok(!Object.keys(porNombre).includes('PORT'));
-      assert.deepEqual(hay.porMontar.map((p) => p.herramienta).sort(), ['BUFFER', 'DRIVE', 'PEXELS', 'TELEGRAM'],
+      // Decisión 209: `DRIVE_FOLDER_ID` es el id de una carpeta, no una credencial, y
+      // RSC no conoce ningún proveedor DRIVE. Sin pruebas no se monta una herramienta
+      // (regla fija 1 de `harness`): se le pregunta al asistente.
+      assert.ok(!porNombre.DRIVE && hay.sinDueno.some((x) => x.nombre === 'DRIVE_FOLDER_ID'), 'un ajuste se toma por proveedor');
+      assert.deepEqual(hay.porMontar.map((p) => p.herramienta).sort(), ['BUFFER', 'PEXELS', 'TELEGRAM'],
         'las que existen por sus claves y no tienen carpeta');
       assert.match(hay.prompt, /01-TOOLS\/REPLICATE\/\.env, que ya existe/);
       assert.match(hay.prompt, /01-TOOLS\/PEXELS\/, que no existe/);
@@ -9215,7 +9219,7 @@ exec git "$@"
     } finally {
       vscode.guion.raiz = empresa;
     }
-    return 'raíz, carpeta y herramienta · 4 por montar · 1 puesta fuera de su sitio';
+    return 'raíz, carpeta y herramienta · 3 por montar · 1 puesta fuera de su sitio';
   });
 
   await comprobar('una credencial que es un fichero entero también tiene sitio', async () => {
@@ -10013,11 +10017,13 @@ exec git "$@"
       assert.match(pintado, /puedo equivocarme/, 'y se dice que puede estar mal');
       assert.match(hay.prompt, /manda lo que yo diga/, 'y el encargo le hace caso al alumno por encima del reparto');
       // Y la corrección cubre las dos formas de equivocarse: el dueño, y que
-      // estén bien donde están porque el proyecto las lee de ahí.
+      // estén bien donde están. Lo segundo tiene su botón desde la 209, que se
+      // apunta en la carpeta: el registro de decisiones no lo leía la barra.
       const corregir = (pintado.match(/prompt&quot;:&quot;La barra dice que tengo credenciales[^&]*/) || [])[0] || '';
       assert.ok(/otra herramienta distinta/.test(corregir), 'se puede decir que es de otra');
-      assert.ok(/bien donde están/.test(corregir), 'y que están bien donde están');
-      assert.ok(/registro de decisiones/.test(corregir), 'y entonces se apunta, para no repetir la conversación');
+      assert.ok(/Déjalas donde están/.test(corregir), 'y que están bien donde están, con el botón que se recuerda');
+      assert.ok(!/registro de decisiones/.test(corregir), 'se sigue apuntando donde la barra no lo lee');
+      assert.match(pintado, /Déjalas donde están/, 'la tarjeta no trae el botón');
     } finally {
       vscode.guion.raiz = empresa;
     }
@@ -18637,7 +18643,13 @@ exec git "$@"
     // Sin saber de qué repositorio es la release, solo vale un nombre de la lista.
     assert.equal(versionM.deUnaRelease(unPaquete(bytes, '0.51.0', { browser_download_url: 'https://github.com/Executive-Lab/la-barra/releases/download/v0.51.0/executive-lab-0.51.0.vsix' })).paquete, null,
       'sin la dirección de la release, se da por bueno un nombre que no está en la lista');
-    assert.equal(versionM.REPO, 'Executive-Lab/executive-vscode-interfaz', 'se sigue preguntando por el nombre viejo');
+    // Decisión 210: el repositorio vuelve a la cuenta de Jose. Las ya puestas preguntan
+    // a la organización y GitHub las manda aquí; esta, ya directamente.
+    assert.equal(versionM.REPO, 'minarkap/executive-vscode-interfaz', 'se pregunta por el sitio de antes del traslado');
+    const trasElTraslado = versionM.deUnaRelease(enUnSitio('minarkap/executive-vscode-interfaz'));
+    assert.ok(trasElTraslado.paquete && versionM.paqueteDeFiar(trasElTraslado.paquete, '0.51.0'), 'tras volver a la cuenta de Jose, no se pone');
+    assert.equal(versionM.deUnaRelease(enUnSitio('minarkap/executive-vscode-interfaz', 'minarkap/otro-repo')).paquete, null,
+      'en la cuenta de Jose, un paquete de otro repositorio vale');
     return 'el nombre de hoy y el próximo valen; el de un alumno, no';
   });
 
@@ -19030,7 +19042,7 @@ exec git "$@"
       for (let i = 0; i < 300 && !pedidas.length; i += 1) await new Promise((listo) => setTimeout(listo, 10));
       await new Promise((listo) => setTimeout(listo, 50));
       assert.equal(pedidas.length, 1, `una pregunta por aviso, o ninguna al pintar: ${pedidas.length}`);
-      assert.match(pedidas[0], /^https:\/\/api\.github\.com\/repos\/Executive-Lab\/executive-vscode-interfaz\/issues\?state=closed&since=/);
+      assert.match(pedidas[0], /^https:\/\/api\.github\.com\/repos\/minarkap\/executive-vscode-interfaz\/issues\?state=closed&since=/);
 
       // Una vez al día.
       await proveedor.refrescar(true);
@@ -21982,7 +21994,7 @@ exec git "$@"
     };
     for (const asistente of ['claude', 'codex', 'losDos']) {
       const bien = await probarEn(asistente);
-      assert.match(bien.editor, /^✓ .*(11|8) claves/, `probar.sh, con ${asistente} bien puesto: ${bien.editor}\n${bien.todo}`);
+      assert.match(bien.editor, /^✓ .*(13|10) claves/, `probar.sh, con ${asistente} bien puesto: ${bien.editor}\n${bien.todo}`);
       assert.match(bien.piezas, /^✓/, `${asistente}: ${bien.piezas}`);
       assert.match(bien.remoto, asistente === 'codex' ? /^·/ : /^✓/, `${asistente}: ${bien.remoto}`);
     }
@@ -22186,6 +22198,297 @@ exec git "$@"
       vscode.guion.extensionesInstaladas = antes.extensiones;
       vscode.guion.rechazaAjuste = antes.rechaza;
       proveedor.avisoPendiente = antes.aviso;
+    }
+  });
+
+  await comprobar('213: el alto contraste, a un clic al preparar la carpeta y con los colores de la marca', async () => {
+    // Jose (01-12-2026): «el tema de alto contraste como opción al preparar la carpeta,
+    // para quien lo prefiera pero que encaje con la marca de executive».
+    const color = cargar('color');
+    const marcaM = cargar('marca');
+    const proveedor = vscode.registrado.proveedor;
+    const salida = vscode.window.createOutputChannel();
+    const { ajustes } = vscode.registrado;
+    const manifiesto = JSON.parse(fs.readFileSync(path.join(RAIZ, 'package.json'), 'utf8'));
+    const definido = manifiesto.contributes.configuration.properties['executiveLab.altoContraste'];
+    assert.ok(definido, 'no hay ajuste del alto contraste');
+    assert.equal(definido.type, 'boolean');
+    assert.equal(definido.default, false, 'el alto contraste sale encendido sin pedirlo');
+    assert.equal(definido.scope, 'resource', 'el alto contraste no se elige carpeta a carpeta');
+
+    const antes = {
+      global: { ...ajustes.global }, workspace: { ...ajustes.workspace }, estado: contexto.globalState.get('disfraz'),
+      deLaCarpeta: contexto.workspaceState.get('disfraz'), preguntado: contexto.workspaceState.get(disfraz.PREGUNTADO_ALTO_CONTRASTE),
+      eleccion: vscode.guion.eleccion, leer: marcaM.leer, modoSencillo: proveedor.modoSencillo,
+    };
+    const tema = () => ajustes.workspace['workbench.colorTheme'];
+    const colores = () => ajustes.workspace['workbench.colorCustomizations'] || {};
+    try {
+      ajustes.global = { [disfraz.CLAVE_INTERRUPTOR]: true };
+      ajustes.workspace = {};
+      await contexto.globalState.update('disfraz', undefined);
+      await contexto.workspaceState.update('disfraz', undefined);
+      await contexto.workspaceState.update(disfraz.PREGUNTADO_ALTO_CONTRASTE, undefined);
+
+      // Sin pedirlo, el modo sencillo de siempre.
+      marcaM.leer = () => null;
+      await disfraz.aplicar(contexto, salida);
+      assert.equal(tema(), 'Default Light Modern', 'sin pedirlo, sale en alto contraste');
+
+      // Al preparar, se pregunta una vez, sin hablar de la vista sencilla (ya sale de serie).
+      let mensajes = vscode.registrado.mensajes.length;
+      vscode.guion.eleccion = (m) => (/alto contraste/.test(m) ? 'Sí, alto contraste' : undefined);
+      await proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      let dichos = vscode.registrado.mensajes.slice(mensajes);
+      assert.equal(dichos.filter((m) => /alto contraste/.test(m)).length, 1, `no pregunta por el alto contraste, una vez: ${dichos.join(' | ')}`);
+      assert.ok(!dichos.some((m) => /vista sencilla/.test(m)), 'vuelve a preguntar por la vista sencilla');
+      assert.equal(ajustes.workspace['executiveLab.altoContraste'], true, 'con «Sí» no se guarda en esta carpeta');
+      assert.ok(!('executiveLab.altoContraste' in ajustes.global), 'el alto contraste se pone en todas las carpetas');
+
+      // Con la cara de Executive Lab: alto contraste claro, el rojo de la marca, y que se lea.
+      assert.equal(tema(), 'Default High Contrast Light', `sin marca no sale el alto contraste claro: ${tema()}`);
+      const c = colores();
+      assert.ok(c.focusBorder && c.contrastActiveBorder, 'los bordes no llevan el acento');
+      assert.ok(color.contraste(c.focusBorder, '#ffffff') >= 4.5, `el acento no se lee sobre blanco: ${c.focusBorder}`);
+      assert.ok(color.contraste(c['button.background'], c['button.foreground']) >= 4.5, 'el texto del botón no se lee');
+      assert.ok(color.cromaDe(c.focusBorder) > 0.1, `el acento ha perdido el rojo de la marca: ${c.focusBorder}`);
+      assert.ok(!('sideBar.background' in c), 'el alto contraste lleva los fondos suaves del modo sencillo');
+
+      // Ya preguntado: no se vuelve a preguntar en esta carpeta.
+      mensajes = vscode.registrado.mensajes.length;
+      await proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      assert.ok(!vscode.registrado.mensajes.slice(mensajes).some((m) => /alto contraste/.test(m)), 'pregunta otra vez por el alto contraste');
+
+      // Una marca oscura: alto contraste oscuro, con su acento hasta que se lea.
+      marcaM.leer = () => ({ oscura: true, tokens: { '--acento': '#1f3a8a', '--fondo': '#0b1530', '--texto': '#e8ecf5' } });
+      await disfraz.aplicar(contexto, salida, { forzar: true });
+      assert.equal(tema(), 'Default High Contrast', `con marca oscura no sale el alto contraste oscuro: ${tema()}`);
+      assert.ok(color.contraste(colores().focusBorder, '#000000') >= 4.5, `el acento no se lee sobre negro: ${colores().focusBorder}`);
+      assert.ok(!('sideBar.background' in colores()), 'el alto contraste lleva los fondos de la marca');
+
+      // Apagado desde los ajustes: vuelve el tema de siempre, sin reabrir.
+      // Por el aviso de cambio de ajustes de verdad, no llamando a mano (revisión de la 213).
+      const cambiar = (clave) => Promise.all(vscode.registrado.alCambiarAjustes.map((oyente) => oyente({ affectsConfiguration: (k) => k === clave })));
+      await vscode.workspace.getConfiguration().update('executiveLab.altoContraste', false, vscode.ConfigurationTarget.Workspace);
+      ajustes.workspace['workbench.colorTheme'] = 'Default High Contrast';
+      await cambiar('editor.fontSize');
+      assert.equal(tema(), 'Default High Contrast', 'otro ajuste cualquiera vuelve a poner el tema');
+      await cambiar('executiveLab.altoContraste');
+      assert.equal(tema(), 'Default Dark Modern', `apagarlo no devuelve el tema de la marca: ${tema()}`);
+
+      // En una ventana sin vista sencilla, el ajuste no pone tema ni toca los colores.
+      const conSencillo = ajustes.global;
+      ajustes.global = {};
+      ajustes.workspace = { 'executiveLab.altoContraste': true, 'workbench.colorCustomizations': { 'editor.background': '#123456' } };
+      assert.equal(await disfraz.ponerElTema(contexto, salida), false, 'sin vista sencilla, dice que ha puesto el tema');
+      await cambiar('executiveLab.altoContraste');
+      assert.ok(!('workbench.colorTheme' in ajustes.workspace), 'sin vista sencilla, pone el tema');
+      assert.deepEqual(ajustes.workspace['workbench.colorCustomizations'], { 'editor.background': '#123456' }, 'sin vista sencilla, toca los colores de la persona');
+      ajustes.global = conSencillo;
+
+      // Con «No»: no se pone, y no se vuelve a preguntar.
+      ajustes.workspace = {};
+      await contexto.workspaceState.update(disfraz.PREGUNTADO_ALTO_CONTRASTE, undefined);
+      vscode.guion.eleccion = (m) => (/alto contraste/.test(m) ? 'No, así está bien' : undefined);
+      await proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      assert.ok(!('executiveLab.altoContraste' in ajustes.workspace), 'con «No» deja escrito el ajuste en la carpeta');
+      mensajes = vscode.registrado.mensajes.length;
+      await proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      assert.ok(!vscode.registrado.mensajes.slice(mensajes).some((m) => /alto contraste/.test(m)), 'tras «No» pregunta otra vez');
+
+      // Sin modo sencillo (y diciendo que no a él): no se pregunta por el alto contraste.
+      ajustes.global = {};
+      ajustes.workspace = {};
+      await contexto.workspaceState.update(disfraz.PREGUNTADO_ALTO_CONTRASTE, undefined);
+      vscode.guion.eleccion = (m) => (/vista sencilla/.test(m) ? 'No, déjala como está' : undefined);
+      mensajes = vscode.registrado.mensajes.length;
+      await proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      assert.ok(!vscode.registrado.mensajes.slice(mensajes).some((m) => /alto contraste/.test(m)), 'pregunta por el alto contraste con el editor completo');
+
+      // Y diciendo que sí al sencillo, se pregunta antes de ponerlo, para ponerlo todo de una.
+      let orden = [];
+      proveedor.modoSencillo = async () => { orden.push(`sencillo:${ajustes.workspace['executiveLab.altoContraste'] === true}`); };
+      vscode.guion.eleccion = (m) => { if (/vista sencilla/.test(m)) return 'Sí, más sencillo'; if (/alto contraste/.test(m)) { orden.push('pregunta'); return 'Sí, alto contraste'; } return undefined; };
+      await proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      assert.deepEqual(orden, ['pregunta', 'sencillo:true'], `el orden no es preguntar y luego ponerlo: ${orden.join(' · ')}`);
+
+      // «Quitar de todo» también se lleva el ajuste del alto contraste.
+      // Pero el que la persona puso en sus ajustes de usuario es suyo (revisión de la 213).
+      ajustes.workspace = { 'executiveLab.altoContraste': true };
+      ajustes.global['executiveLab.altoContraste'] = true;
+      await disfraz.quitar(contexto, salida);
+      assert.ok(!('executiveLab.altoContraste' in ajustes.workspace), '«Quitar de todo» deja el alto contraste');
+      assert.equal(ajustes.global['executiveLab.altoContraste'], true, '«Quitar de todo» se lleva el alto contraste de los ajustes de usuario');
+      return 'pregunta una vez · claro con el rojo de Executive · oscuro con la marca oscura · se lee · se apaga sin reabrir';
+    } finally {
+      ajustes.global = antes.global;
+      ajustes.workspace = antes.workspace;
+      await contexto.globalState.update('disfraz', antes.estado);
+      await contexto.workspaceState.update('disfraz', antes.deLaCarpeta);
+      await contexto.workspaceState.update(disfraz.PREGUNTADO_ALTO_CONTRASTE, antes.preguntado);
+      vscode.guion.eleccion = antes.eleccion;
+      marcaM.leer = antes.leer;
+      proveedor.modoSencillo = antes.modoSencillo;
+    }
+  });
+
+  await comprobar('212: el instalador deja el modo sencillo de serie: toda carpeta sale en sencillo, «Ver el editor completo» lo apaga en esa, y la barra sola sigue preguntando', async () => {
+    // Jose (01-12-2026): «debe venir en modo sencillo por defecto el instalador […]
+    // y ya si quieres tú le das a ver el editor completo».
+    const ade = require(path.join(RAIZ, '..', 'instalador', 'comun', 'ajustes-del-editor.js'));
+    const delInstalador = ade.queToca(['claude'], { delEditor: true });
+    assert.equal(delInstalador[disfraz.CLAVE_INTERRUPTOR], true, 'el instalador no deja el interruptor encendido en los de usuario');
+    assert.equal(delInstalador['chat.disableAIFeatures'], true, 'el instalador deja el chat de Copilot al lado de Claude');
+    assert.equal(ade.queToca(['codex'], { delEditor: true })[disfraz.CLAVE_INTERRUPTOR], true, 'con Codex solo no sale en sencillo');
+    for (const clave of [disfraz.CLAVE_INTERRUPTOR, 'chat.disableAIFeatures']) {
+      assert.ok(!(clave in ade.queToca(['claude', 'codex'])), `la barra sola pone ${clave}: es del instalador`);
+      assert.ok(!ade.DE_LA_BARRA.includes(clave), `${clave} está entre lo que la barra puede poner`);
+    }
+
+    // Lo nuevo del modo sencillo, pensado para quien no programa.
+    const enLaCarpeta = JSON.parse(fs.readFileSync(path.join(RAIZ, 'media', 'disfraz.json'), 'utf8'));
+    assert.deepEqual(enLaCarpeta['workbench.editorAssociations'], { '*.md': 'vscode.markdown.preview.editor' }, 'los documentos no se abren ya leídos');
+    assert.equal(enLaCarpeta['editor.wordWrap'], 'on', 'un texto largo se sale por la derecha');
+    assert.equal(enLaCarpeta['files.autoSave'], 'afterDelay', 'lo escrito se pierde si no pulsa guardar');
+    assert.equal(enLaCarpeta['explorer.compactFolders'], false, 'el árbol junta carpetas en una línea');
+    assert.equal(enLaCarpeta['workbench.tree.indent'], 16);
+    assert.equal(enLaCarpeta['workbench.editor.empty.hint'], 'hidden', 'el editor vacío invita a hablar con Copilot');
+
+    // Con el interruptor en los de usuario, como lo deja el instalador.
+    const salida = vscode.window.createOutputChannel();
+    const { ajustes } = vscode.registrado;
+    const antes = { global: { ...ajustes.global }, workspace: { ...ajustes.workspace }, estado: contexto.globalState.get('disfraz'), deLaCarpeta: contexto.workspaceState.get('disfraz'), eleccion: vscode.guion.eleccion };
+    try {
+      ajustes.global = { [disfraz.CLAVE_INTERRUPTOR]: true };
+      ajustes.workspace = {};
+      await contexto.globalState.update('disfraz', undefined);
+      await contexto.workspaceState.update('disfraz', undefined);
+      assert.equal(disfraz.quiereVistaSencilla(), true);
+      const hecho = await disfraz.aplicar(contexto, salida);
+      assert.ok(hecho.aplicadas > 20, `una carpeta nueva no sale en sencillo: ${hecho.aplicadas} ajustes`);
+      assert.equal(ajustes.workspace['files.autoSave'], 'afterDelay');
+      assert.ok(!(disfraz.CLAVE_INTERRUPTOR in ajustes.workspace), 'se escribe el interruptor en la carpeta cuando ya venía de los de usuario');
+
+      // Otra carpeta nueva, con lo de la primera ya hecho: también sale en sencillo
+      // (revisión de la 212: la versión se contaba para todo el editor).
+      ajustes.workspace = {};
+      await contexto.workspaceState.update('disfraz', undefined);
+      const otra = await disfraz.aplicar(contexto, salida);
+      assert.ok(otra.aplicadas > 20, `la segunda carpeta no sale en sencillo: ${otra.aplicadas} ajustes`);
+
+      // Sin carpeta, la barra no dice «sencillo»: no hay dónde ponerlo.
+      const raiz = vscode.guion.raiz;
+      vscode.guion.raiz = null;
+      try {
+        assert.equal(disfraz.modoDeEstaVentana(), 'avanzado', 'sin carpeta dice «sencillo» con el editor entero');
+      } finally {
+        vscode.guion.raiz = raiz;
+      }
+
+      // Ya en sencillo: al montar no se pregunta.
+      const mensajes = vscode.registrado.mensajes.length;
+      vscode.guion.eleccion = undefined;
+      await vscode.registrado.proveedor.preguntarLaVistaSencilla({ mensaje: 'Listo.' });
+      assert.ok(!vscode.registrado.mensajes.slice(mensajes).some((m) => /vista sencilla/.test(m)), 'pregunta por la vista sencilla cuando ya sale de serie');
+
+      // «Ver el editor completo» la apaga en esta carpeta, y los de usuario no se tocan.
+      const completo = await disfraz.verEditorCompleto(contexto, salida);
+      assert.equal(completo.ok, true, completo.mensaje);
+      assert.equal(disfraz.quiereVistaSencilla(), false, 'el editor completo no gana al interruptor de los de usuario');
+      assert.equal(ajustes.global[disfraz.CLAVE_INTERRUPTOR], true, 'el editor completo apaga el modo sencillo en todas las carpetas');
+      for (const clave of ['workbench.editorAssociations', 'editor.wordWrap', 'files.autoSave', 'explorer.compactFolders', 'workbench.tree.indent', 'workbench.editor.empty.hint']) {
+        assert.ok(!(clave in ajustes.workspace), `el editor completo deja ${clave} en la carpeta`);
+      }
+
+      // «Quitar de todo» no se lleva lo que la persona tiene en sus ajustes de usuario.
+      ajustes.global = { [disfraz.CLAVE_INTERRUPTOR]: true, 'files.autoSave': 'off', 'editor.wordWrap': 'off', 'workbench.editorAssociations': { '*.png': 'otro' } };
+      await disfraz.quitar(contexto, salida);
+      assert.deepEqual(ajustes.global, { 'files.autoSave': 'off', 'editor.wordWrap': 'off', 'workbench.editorAssociations': { '*.png': 'otro' } },
+        '«Quitar de todo» se lleva ajustes suyos que la barra nunca puso');
+      return 'interruptor y sin Copilot, solo del instalador · seis ajustes nuevos · carpeta nueva en sencillo, sin preguntar · el editor completo, solo en esa';
+    } finally {
+      ajustes.global = antes.global;
+      ajustes.workspace = antes.workspace;
+      await contexto.globalState.update('disfraz', antes.estado);
+      await contexto.workspaceState.update('disfraz', antes.deLaCarpeta);
+      vscode.guion.eleccion = antes.eleccion;
+    }
+  });
+
+  await comprobar('211: «Modo sencillo» deja a Claude en su vista enfocada, en todas las ventanas, y el editor completo no se la quita', async () => {
+    // Jose (30-11-2026): «el modo sencillo debe poner lo de modo focus para que no
+    // aparezcan cosas técnicas». La 163 la pone una vez por ordenador y, si alguien
+    // la apaga, el botón no la devolvía. El editor solo la admite en los ajustes de
+    // usuario (ámbito de programa en Claude Code 2.1.332): vale para todas.
+    const proveedor = vscode.registrado.proveedor;
+    const { ajustes } = vscode.registrado;
+    const antes = {
+      global: { ...ajustes.global }, workspace: { ...ajustes.workspace }, extensiones: vscode.guion.extensionesInstaladas,
+      rechaza: vscode.guion.rechazaAjuste, enviar: proveedor.enviar, refrescar: proveedor.refrescar, eleccion: vscode.guion.eleccion,
+    };
+    const dichos = [];
+    proveedor.enviar = (m) => { if (m.tipo === 'aviso') dichos.push(m.texto); };
+    proveedor.refrescar = async () => {};
+    vscode.guion.eleccion = undefined;
+    vscode.guion.rechazaAjuste = (clave, objetivo) => (clave.startsWith('claudeCode.') && !vscode.guion.extensionesInstaladas.includes('anthropic.claude-code'))
+      || (clave === 'claudeCode.focusView' && objetivo === vscode.ConfigurationTarget.Workspace);
+    try {
+      // Con Claude y la vista apagada a mano: el clic la enciende, en los de usuario.
+      vscode.guion.extensionesInstaladas = ['anthropic.claude-code'];
+      ajustes.global['claudeCode.focusView'] = false;
+      await proveedor.modoSencillo();
+      assert.equal(ajustes.global['claudeCode.focusView'], true, 'el modo sencillo deja a Claude enseñando lo técnico');
+      assert.ok(!('claudeCode.focusView' in ajustes.workspace), 'la vista enfocada no cabe en una carpeta');
+      assert.match(dichos.at(-1), /Claude[^.]*todas tus ventanas/, 'no dice que lo de Claude vale para todas las ventanas');
+
+      // Ya puesta: no se repite lo de Claude.
+      await proveedor.modoSencillo();
+      assert.doesNotMatch(dichos.at(-1), /todas tus ventanas/, 'dice que la ha puesto cuando ya estaba');
+
+      // Ver el editor completo no la quita: cambiaría todas las ventanas.
+      await proveedor.verEditorCompleto();
+      assert.equal(ajustes.global['claudeCode.focusView'], true, 'el editor completo le quita a Claude la vista enfocada');
+
+      // El aviso no se contradice: lo de la carpeta es solo esta ventana y lo de Claude, la excepción.
+      ajustes.global['claudeCode.focusView'] = false;
+      await proveedor.modoSencillo();
+      assert.match(dichos.at(-1), /Las demás siguen igual\. Lo de Claude, en cambio, vale para todas tus ventanas/, 'el aviso dice «las demás siguen igual» y luego «todas tus ventanas» sin decir que Claude es la excepción');
+
+      // Si el editor no la deja escribir, no se dice que está puesta.
+      ajustes.global['claudeCode.focusView'] = false;
+      const rechazaba = vscode.guion.rechazaAjuste;
+      vscode.guion.rechazaAjuste = (clave, objetivo) => rechazaba(clave, objetivo) || clave === 'claudeCode.focusView';
+      await proveedor.modoSencillo();
+      vscode.guion.rechazaAjuste = rechazaba;
+      assert.equal(ajustes.global['claudeCode.focusView'], false);
+      assert.doesNotMatch(dichos.at(-1), /Claude/, 'dice que Claude está enfocado sin haberlo podido escribir');
+
+      // Sin carpeta abierta, el modo sencillo no se pone, y Claude tampoco se toca.
+      const raiz = vscode.guion.raiz;
+      vscode.guion.raiz = null;
+      try {
+        await proveedor.modoSencillo();
+      } finally {
+        vscode.guion.raiz = raiz;
+      }
+      assert.equal(ajustes.global['claudeCode.focusView'], false, 'sin carpeta se escribe en los ajustes de usuario');
+      assert.doesNotMatch(dichos.at(-1), /Claude/);
+
+      // Sin Claude: nada escrito y nada dicho de él.
+      delete ajustes.global['claudeCode.focusView'];
+      vscode.guion.extensionesInstaladas = [];
+      await proveedor.modoSencillo();
+      assert.ok(!('claudeCode.focusView' in ajustes.global), 'sin Claude se escribe su ajuste');
+      assert.doesNotMatch(dichos.at(-1), /Claude/, 'sin Claude se habla de él');
+      return 'apagada → encendida, en los de usuario · ya puesta, sin repetir · el editor completo no la quita · el aviso no se contradice · si no se puede escribir, no lo dice · sin carpeta ni sin Claude, nada';
+    } finally {
+      ajustes.global = antes.global;
+      ajustes.workspace = antes.workspace;
+      vscode.guion.extensionesInstaladas = antes.extensiones;
+      vscode.guion.rechazaAjuste = antes.rechaza;
+      proveedor.enviar = antes.enviar;
+      proveedor.refrescar = antes.refrescar;
+      vscode.guion.eleccion = antes.eleccion;
     }
   });
 
@@ -31191,6 +31494,222 @@ exec git "$@"
       vscode.guion.raiz = antes.raiz;
       brujulaM.olvidar();
     }
+  });
+
+  // ── Las claves, en las tres zonas de RSC (decisión 209) ──────────────────
+  //
+  // Herramientas en 01-TOOLS, proyectos que se leen y no se tocan, y sueltas.
+  // El caso de la captura de Jose (30-11-2026): un arnés con `03-PROJECTS/<app>/`
+  // (su `package.json` y su `.env` con un ajuste suyo) y una copia de esa línea
+  // en el `.env` de la raíz. La barra decía «<APP> — por montar» y mandaba crear
+  // `01-TOOLS/<APP>` desde `_TEMPLATE`.
+  const montarTresZonas = () => {
+    const raiz = montar(fs.mkdtempSync(path.join(os.tmpdir(), 'tres-zonas-')));
+    const escribir = (rel, c) => { const f = path.join(raiz, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, c); };
+    escribir('03-PROJECTS/correo/package.json', '{"name":"correo"}\n');
+    escribir('03-PROJECTS/correo/.env', 'CORREO_ODOO_ACCESO=valor-de-la-app-xyz\n');
+    escribir('03-PROJECTS/correo/README.md', '# Correo\n');
+    escribir('.env', 'CORREO_ODOO_ACCESO=valor-de-la-raiz-xyz\n');
+    return { raiz, escribir };
+  };
+  const conRaiz = (raiz, hacer) => {
+    const antes = vscode.guion.raiz;
+    vscode.guion.raiz = raiz;
+    try { return hacer(cargar('sueltas')); } finally { vscode.guion.raiz = antes; }
+  };
+
+  await comprobar('209: la copia suelta de la clave de un proyecto se dice como copia, y no se inventa una herramienta', () => conRaiz(montarTresZonas().raiz, (s) => {
+    const hay = s.resumen();
+    assert.ok(hay, 'la copia de la raíz tiene que seguir saliendo: sobra ahí');
+    assert.equal(hay.claves, 1);
+    assert.deepEqual(hay.reparto, [], `se ha inventado una herramienta: ${JSON.stringify(hay.reparto)}`);
+    assert.deepEqual(hay.porMontar, [], 'sale «por montar»');
+    assert.deepEqual(hay.sinDueno, [], 'la tiene un proyecto: no es sin dueño');
+    assert.deepEqual(hay.copias.map((c) => [c.nombre, c.rel, c.claves]), [['correo', '03-PROJECTS/correo', ['CORREO_ODOO_ACCESO']]]);
+    // El encargo: el proyecto, comprobar antes de quitar, ni herramienta ni valores.
+    assert.match(hay.prompt, /03-PROJECTS\/correo/, 'el encargo no nombra el proyecto');
+    assert.match(hay.prompt, /copia/, 'el encargo no dice que es una copia');
+    assert.match(hay.prompt, /qué la lee|qué lo carga|qué las carga/, 'el encargo no pide mirar qué la lee antes de quitarla');
+    assert.ok(!/01-TOOLS\/CORREO/.test(hay.prompt), 'el encargo manda crear la herramienta');
+    assert.ok(!/_TEMPLATE/.test(hay.prompt), 'el encargo manda copiar la plantilla');
+    assert.ok(!/valor-de-la/.test(hay.prompt), 'un valor sale en el encargo');
+    // El proyecto de segundo nivel, sin git, sale como proyecto con sus claves, y no como suelta.
+    const proyectos = s.proyectosConClaves();
+    const correo = proyectos.find((p) => p.rel === '03-PROJECTS/correo');
+    assert.ok(correo, 'un proyecto de segundo nivel con manifiesto y sin git no sale');
+    assert.deepEqual(correo.puestas, ['CORREO_ODOO_ACCESO']);
+    assert.ok(!s.buscar().some((x) => x.donde.startsWith('03-PROJECTS/correo')), 'su .env cuenta como suelto');
+    return 'copia de «correo» · ni herramienta ni plantilla · sin valores';
+  }));
+
+  await comprobar('209: de quién es una clave suelta, en el orden de RSC: herramienta, proyecto, catálogo, prefijo con pruebas, o sin dueño', () => {
+    const { raiz, escribir } = montarTresZonas();
+    return conRaiz(raiz, (s) => {
+      const catalogo = s.catalogo();
+      assert.ok(catalogo.length > 50, `el catálogo de RSC no se lee: ${catalogo.length}`);
+      assert.deepEqual(catalogo.find((p) => p.id === 'TELEGRAM_BOT').envVars, ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID'], 'la lista en línea');
+      assert.ok(catalogo.find((p) => p.id === 'STRIPE').envVars.includes('STRIPE_WEBHOOK_SECRET'), 'la lista en bloque');
+      const sinNada = { proyectos: [], catalogo: [] };
+      // Un ajuste de una aplicación que ningún proyecto tiene: sin dueño, nunca por montar.
+      assert.equal(s.aQuien('CORREO_ODOO_ACCESO', [], sinNada).herramienta, null, 'un ajuste se toma por proveedor');
+      // La 104: una clave con cola de credencial sigue diciendo de quién es.
+      assert.deepEqual(s.aQuien('PEXELS_API_KEY', [], sinNada), { herramienta: 'PEXELS', existe: false, por: 'prefijo' });
+      // El catálogo manda sobre el prefijo: TELEGRAM_BOT_TOKEN es de TELEGRAM_BOT, no de TELEGRAM.
+      assert.equal(s.aQuien('TELEGRAM_BOT_TOKEN', [], { proyectos: [], catalogo }).herramienta, 'TELEGRAM_BOT');
+      assert.equal(s.aQuien('TELEGRAM_BOT_TOKEN', [], sinNada).herramienta, 'TELEGRAM', 'sin catálogo, el prefijo de siempre');
+      // Un prefijo del catálogo vale aunque la cola no suene a credencial.
+      assert.equal(s.aQuien('RESEND_REGION', [], { proyectos: [], catalogo }).herramienta, 'RESEND');
+      assert.equal(s.aQuien('RESEND_REGION', [], sinNada).herramienta, null);
+      // La herramienta que la espera gana al proyecto que también la tiene.
+      escribir('01-TOOLS/RESEND/.env.example', 'RESEND_API_KEY=\n');
+      escribir('03-PROJECTS/correo/.env', 'CORREO_ODOO_ACCESO=x\nRESEND_API_KEY=y\n');
+      escribir('.env', 'RESEND_API_KEY=z\n');
+      const hay = s.resumen();
+      assert.deepEqual(hay.reparto.map((g) => [g.herramienta, g.existe]), [['RESEND', true]], 'la herramienta que la espera no manda');
+      assert.deepEqual(hay.copias, [], 'se toma por copia lo que es de una herramienta');
+      return 'ajuste sin dueño · PEXELS por montar · catálogo · la herramienta manda';
+    });
+  });
+
+  await comprobar('209: «Déjalas donde están» se apunta en la carpeta, sin valores, y una clave nueva vuelve a contar', () => {
+    const { raiz, escribir } = montarTresZonas();
+    return conRaiz(raiz, (s) => {
+      fs.rmSync(path.join(raiz, '03-PROJECTS'), { recursive: true });
+      escribir('.env', 'MI_COSA_PROPIA=valor-propio-xyz\n');
+      assert.ok(s.resumen(), 'sin nada apuntado, la suelta sale');
+      const r = s.dejarDondeEstan();
+      assert.equal(r.ok, true, `no se ha apuntado: ${JSON.stringify(r)}`);
+      const fichero = path.join(raiz, '01-TOOLS', 'claves-en-su-sitio.json');
+      const apuntado = fs.readFileSync(fichero, 'utf8');
+      assert.deepEqual(JSON.parse(apuntado).ficheros, { '.env': ['MI_COSA_PROPIA'] });
+      assert.ok(!/valor-propio/.test(apuntado), 'un valor se ha apuntado');
+      assert.equal(s.resumen(), null, 'lo apuntado sigue contando');
+      // Lo que protege no cambia: sigue siendo una clave.
+      assert.ok(s.paraProteger().claves.some((c) => c.donde === '.env'), 'lo apuntado deja de protegerse');
+      escribir('.env', 'MI_COSA_PROPIA=valor-propio-xyz\nOTRA_NUEVA_KEY=abc\n');
+      const otra = s.resumen();
+      assert.equal(otra && otra.claves, 1, 'una clave nueva en ese fichero no vuelve a contar');
+      // Apuntar otra vez suma, no pisa.
+      s.dejarDondeEstan();
+      assert.deepEqual(JSON.parse(fs.readFileSync(fichero, 'utf8')).ficheros['.env'].sort(), ['MI_COSA_PROPIA', 'OTRA_NUEVA_KEY']);
+      // Un fichero apuntado roto no tumba nada: se cuenta como si no hubiera nada.
+      fs.writeFileSync(fichero, '{ roto');
+      assert.equal(s.resumen().claves, 2, 'con lo apuntado roto se calla el aviso');
+      // Sin poder escribir, se dice.
+      fs.rmSync(fichero);
+      fs.chmodSync(path.join(raiz, '01-TOOLS'), 0o555);
+      try {
+        if (process.platform !== 'win32' && process.getuid && process.getuid() !== 0) {
+          assert.equal(s.dejarDondeEstan().ok, false, 'sin poder escribir dice que sí');
+        }
+      } finally { fs.chmodSync(path.join(raiz, '01-TOOLS'), 0o755); }
+      // La extensión atiende el botón y el panel lo pinta.
+      const ext = fs.readFileSync(path.join(RAIZ, 'src', 'extension.js'), 'utf8');
+      assert.match(ext, /dejarClavesDondeEstan: \(\) => this\.dejarClavesDondeEstan\(\)/, 'la extensión no atiende el botón');
+      const panel = fs.readFileSync(path.join(RAIZ, 'media', 'panel.js'), 'utf8');
+      assert.match(panel, /etiqueta: 'Déjalas donde están'[\s\S]{0,200}tipo: 'dejarClavesDondeEstan'/, 'el panel no tiene el botón');
+      return 'apuntada sin valores · deja de contar · la nueva vuelve · sin escribir, se dice';
+    });
+  });
+
+  await comprobar('209: lo que trajo la revisión: DATABASE_URL, opcional encima, raíz que es aplicación, primer nivel, prefijo de herramienta, orden, la copia en pantalla y el aviso si no se apunta', async () => {
+    const sinNada = { proyectos: [], catalogo: [] };
+    const { raiz, escribir } = montarTresZonas();
+    const { montarPanel } = require('./panel-falso');
+    // La copia se ve en la tarjeta, con el resumen de verdad.
+    const hay = conRaiz(raiz, (s) => s.resumen());
+    const texto = montarPanel().mandar({ tipo: 'conexiones', proveedores: [], sueltas: hay, enLasCopias: null, deProyectos: [] })
+      .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    assert.match(texto, /«correo» ya la tiene: esta es una copia/, 'la copia no sale en la tarjeta');
+    // Con solo un fichero de acceso, «Déjalas donde están» no haría nada: no sale.
+    const soloFichero = montarPanel().mandar({ tipo: 'conexiones', proveedores: [], enLasCopias: null,
+      sueltas: { ...hay, claves: 0, copias: [], reparto: [], sinDueno: [], ficherosDeAcceso: [{ herramienta: null, queEs: 'Una cuenta de servicio' }] } });
+    assert.ok(!/📌/.test(soloFichero) && !/Lo apunto en la carpeta/.test(soloFichero), 'el botón sale sin claves que apuntar');
+    conRaiz(raiz, (s) => {
+      const catalogo = s.catalogo();
+      // `DATABASE_URL` sale en tres proveedores del catálogo: no se elige uno al azar.
+      assert.equal(s.aQuien('DATABASE_URL', [], { proyectos: [], catalogo }).herramienta, null, 'DATABASE_URL se inventa una herramienta');
+      // El prefijo de una herramienta que ya existe, aunque no la espere.
+      assert.deepEqual(s.aQuien('HOLDED_REGION', [{ id: 'HOLDED', esperadas: [] }], sinNada), { herramienta: 'HOLDED', existe: true, por: 'prefijo' });
+      // El proyecto va antes que el catálogo.
+      escribir('03-PROJECTS/correo/.env', 'CORREO_ODOO_ACCESO=x\nRESEND_API_KEY=y\n');
+      escribir('.env', 'RESEND_API_KEY=z\n');
+      const r = s.resumen();
+      assert.deepEqual(r.copias.map((c) => c.claves), [['RESEND_API_KEY']], 'el catálogo gana al proyecto');
+      assert.deepEqual(r.reparto, []);
+      // «# opcional» en la línea de encima también cuenta (208).
+      escribir('03-PROJECTS/correo/.env.example', '# opcional\nCORREO_EXTRA=\nCORREO_OTRA=\n');
+      const correo = s.clavesDeLosProyectos().find((p) => p.nombre === 'correo');
+      assert.deepEqual(correo.faltan, ['CORREO_OTRA'], 'la opcional de la línea de encima cuenta como que falta');
+      assert.match(correo.prompt, /Vercel/, 'no dice lo de la plataforma');
+      assert.match(correo.prompt, /en su panel/);
+      // Una carpeta de primer nivel con manifiesto y sin git es un proyecto.
+      escribir('web/package.json', '{}');
+      escribir('web/.env', 'WEB_COSA=1\n');
+      assert.ok(s.proyectosConClaves().some((p) => p.rel === 'web'), 'el primer nivel con manifiesto no es un proyecto');
+    });
+    // La raíz que es una aplicación es un proyecto.
+    const app = montar(fs.mkdtempSync(path.join(os.tmpdir(), 'raiz-app-')));
+    fs.writeFileSync(path.join(app, 'package.json'), '{}');
+    fs.writeFileSync(path.join(app, '.env'), 'APP_SECRET_KEY=1\n');
+    const deLaRaiz = conRaiz(app, (s) => s.clavesDeLosProyectos());
+    assert.ok(deLaRaiz.some((p) => p.rel === '' && p.puestas === 1), `la raíz que es aplicación no sale: ${JSON.stringify(deLaRaiz)}`);
+    // Si no se puede apuntar, la extensión lo dice (P3), y no repinta como si nada.
+    if (process.platform !== 'win32' && process.getuid && process.getuid() !== 0) {
+      const proveedor = vscode.registrado.proveedor;
+      const antes = { raiz: vscode.guion.raiz, enviar: proveedor.enviar, refrescar: proveedor.refrescar };
+      const enviados = [];
+      let repintado = false;
+      proveedor.enviar = (m) => enviados.push(m);
+      proveedor.refrescar = async () => { repintado = true; };
+      vscode.guion.raiz = raiz;
+      fs.chmodSync(path.join(raiz, '01-TOOLS'), 0o555);
+      try {
+        await proveedor.dejarClavesDondeEstan();
+        assert.ok(enviados.some((m) => m.tipo === 'aviso' && /No he podido apuntarlo/.test(m.texto)), 'sin poder escribir no se dice');
+        assert.equal(repintado, false, 'sin poder escribir se repinta como si se hubiera apuntado');
+      } finally {
+        fs.chmodSync(path.join(raiz, '01-TOOLS'), 0o755);
+        Object.assign(proveedor, { enviar: antes.enviar, refrescar: antes.refrescar });
+        vscode.guion.raiz = antes.raiz;
+      }
+    }
+    return 'DATABASE_URL sin dueño · opcional encima · raíz y primer nivel · orden · copia en pantalla · aviso';
+  });
+
+  await comprobar('209: «De tus proyectos» en Conexiones, con lo que le falta a cada uno y «Que me ayude a ponerla»', () => {
+    const { raiz, escribir } = montarTresZonas();
+    escribir('03-PROJECTS/correo/.env.example', 'CORREO_ODOO_ACCESO=\nCORREO_SMTP_PASSWORD=\nCORREO_EXTRA=   # opcional\n');
+    const lista = conRaiz(raiz, (s) => s.clavesDeLosProyectos());
+    const correo = lista.find((p) => p.nombre === 'correo');
+    assert.ok(correo, `no sale el proyecto: ${JSON.stringify(lista)}`);
+    assert.equal(correo.puestas, 1);
+    assert.deepEqual(correo.faltan, ['CORREO_SMTP_PASSWORD'], 'la opcional cuenta como que falta, o falta la que sí');
+    assert.match(correo.prompt, /CORREO_SMTP_PASSWORD/);
+    assert.match(correo.prompt, /03-PROJECTS\/correo\/README\.md/, 'el encargo no manda leer sus reglas');
+    assert.ok(!/valor-de-la/.test(correo.prompt), 'un valor en el encargo');
+    assert.match(correo.prompt, /No imprimas/, 'no dice que no imprima valores');
+    // Un monorepo: el proyecto con git y su .env sale; uno sin claves, no.
+    const mono = conRaiz(montarMonorepo(), (s) => s.clavesDeLosProyectos());
+    assert.deepEqual(mono.map((p) => [p.nombre, p.puestas, p.faltan.length]), [['web-suelta', 1, 0]]);
+    // La pantalla.
+    const { montarPanel } = require('./panel-falso');
+    const panel = montarPanel();
+    const pintar = (deProyectos) => panel.mandar({ tipo: 'conexiones', proveedores: [], sueltas: null, enLasCopias: null, deProyectos });
+    const conFalta = pintar(lista);
+    const texto = conFalta.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    assert.match(texto, /De tus proyectos/);
+    assert.match(texto, /«correo»/);
+    assert.match(texto, /Que me ayude a ponerla/);
+    const bloque = conFalta.slice(conFalta.indexOf('De tus proyectos'));
+    assert.ok(!/class="circulo/.test(bloque), 'las claves de un proyecto llevan círculo: no se prueban');
+    const entero = pintar([{ ...correo, faltan: [], prompt: null }]);
+    assert.ok(!/Que me ayude a ponerla/.test(entero), 'un proyecto con todo trae el botón de faltar');
+    assert.match(entero.replace(/<[^>]+>/g, ' '), /«correo»/, 'un proyecto con todo no sale');
+    assert.ok(!/De tus proyectos/.test(pintar([])), 'sin proyectos sale el bloque vacío');
+    const ext = fs.readFileSync(path.join(RAIZ, 'src', 'extension.js'), 'utf8');
+    assert.match(ext, /deProyectos: sueltas\.clavesDeLosProyectos\(\)/, 'la extensión no lo manda');
+    return 'le falta una · botón con sus reglas · sin círculo · monorepo';
   });
 
   // --------------------------------------------- el wizard, de verdad

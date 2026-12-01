@@ -2731,7 +2731,7 @@ function conectadasPorMcp(mcp, noLeido = []) {
     ${lista.length > CABEN_MCP ? `<p class="pista">· ${texto(plural(lista.length - CABEN_MCP, 'Y 1 más', 'Y {n} más'))}.</p>` : ''}`;
 }
 
-function pantallaConexiones({ proveedores, sueltas, enLasCopias = null, mcp = [], mcpNoLeido = [] }) {
+function pantallaConexiones({ proveedores, sueltas, enLasCopias = null, mcp = [], mcpNoLeido = [], deProyectos = [] }) {
   // Caso brownfield: el arnés se montó sobre algo que ya existía y las claves
   // están donde estuvieran. El alumno vería "no hay conexiones" teniendo seis.
   // Y se dice a quién va cada una, que es lo que el inventario ya sabe por el
@@ -2751,7 +2751,13 @@ function pantallaConexiones({ proveedores, sueltas, enLasCopias = null, mcp = []
   // de pantalla que nadie lee. Se enseñan las primeras y se dice cuántas
   // quedan — el botón las ordena todas igual (decisión 107).
   const CABEN = 6;
+  // Las copias de lo que ya tiene un proyecto van primero: no van a ninguna
+  // herramienta, sobran donde están (decisión 209).
+  const copias = (sueltas && sueltas.copias) || [];
   const lineasDelReparto = [
+    ...copias.map((c) => (c.claves.length === 1
+      ? `«${c.nombre}» ya la tiene: esta es una copia`
+      : `«${c.nombre}» ya las tiene: ${plural(c.claves.length, 'esta es una copia', 'estas {n} son copias')}`)),
     ...reparto.map((g) => `${g.herramienta}${g.existe ? '' : ' — sin conexión todavía, por montar'}: ${plural(g.claves.length, '1 clave', '{n} claves')}`),
     ...deAcceso.map((f) => (f.herramienta
       ? `${f.herramienta}${f.existe ? '' : ' — sin conexión todavía, por montar'}: ${f.queEs.toLowerCase()}`
@@ -2766,15 +2772,20 @@ function pantallaConexiones({ proveedores, sueltas, enLasCopias = null, mcp = []
       ${sueltas.sinDueno && sueltas.sinDueno.length ? `<p class="pista">· ${texto(plural(sueltas.sinDueno.length, '1 clave sin dueño claro', '{n} claves sin dueño claro'))}: se lo pregunto al asistente.</p>` : ''}
       ${sueltas.subidas ? `<p class="pista malo">Y están dentro de tus copias de seguridad, así que ponerlas en su sitio no las saca de ahí. Si alguna es importante, lo seguro es cambiarla donde la sacaste. Pídeselo y te lo explica.</p>` : ''}
       ${boton({ etiqueta: 'Que las ordene', icono: '🧹', principal: true, accion: { tipo: 'pedir', prompt: sueltas.prompt } })}
+      ${/* Que estén bien donde están es otra respuesta, y la da quien sabe por
+            qué están ahí. Se apunta en la carpeta, para todos, y la barra deja
+            de contarlas; una clave nueva en ese fichero vuelve a contar (209). */''}
+      ${/* Solo con claves: los ficheros de acceso no se apuntan, y con solo
+            ellos el botón no haría nada (revisión de la 209). */''}
+      ${sueltas.claves ? `${boton({ etiqueta: 'Déjalas donde están', icono: '📌', pequeno: true, accion: { tipo: 'dejarClavesDondeEstan' } })}
+      <p class="pista">Lo apunto en la carpeta y no vuelvo a avisar de estas.</p>` : ''}
       ${/* Esto lo he deducido yo del nombre de cada clave, y puedo haberme
             equivocado. Decirlo y dar la salida es la diferencia entre una
             barra que se equivoca y una que además no te deja corregirla. */''}
       <p class="pista">Esto lo saco del nombre de cada una, así que puedo equivocarme.</p>
-      ${/* Dos correcciones distintas y un solo botón, porque para quien lo
-            pulsa son la misma frase: «eso no es así». Una es que la clave sea
-            de otra herramienta; la otra, que estén bien donde están — un
-            proyecto puede leerlas de la raíz a propósito, y sin esta salida la
-            barra se lo diría para siempre sin poder rebatirlo. */''}
+      ${/* Que una clave sea de otra herramienta. Que estén bien donde están
+            tiene ya su botón, que se recuerda (decisión 209): antes iba aquí, se
+            apuntaba en el registro de decisiones y la barra no lo leía. */''}
       ${boton({
     etiqueta: 'Esto no está bien',
     icono: '✏️',
@@ -2784,11 +2795,10 @@ function pantallaConexiones({ proveedores, sueltas, enLasCopias = null, mcp = []
       tipo: 'pedir',
       prompt: 'La barra dice que tengo credenciales fuera de sitio y algo no encaja. '
         + `Esto es lo que dice: ${lineasDelReparto.join('; ')}. `
-        + 'Pregúntame qué falla, que puede ser una de dos: que alguna sea de otra herramienta distinta de la que dice, '
-        + 'o que estén bien donde están porque algo de este proyecto las lee de ahí a propósito. '
-        + 'Compruébalo mirando qué las carga antes de darme la razón. '
-        + 'Si es lo primero, ordénalas con el dueño correcto. Si es lo segundo, no muevas nada y déjalo escrito en el registro de decisiones, '
-        + 'con el porqué, para que no volvamos a esto cada semana.',
+        + 'Pregúntame qué falla: que alguna sea de otra herramienta distinta de la que dice, o de un proyecto. '
+        + 'Compruébalo mirando qué las carga antes de darme la razón, y ordénalas con el dueño correcto. '
+        + 'Lo de dentro de un proyecto es suyo: no se mueve. '
+        + 'Si resulta que están bien donde están, dímelo: en Conexiones tengo el botón «Déjalas donde están», que lo apunta en la carpeta.',
     },
   })}
     </div>` : '';
@@ -2822,6 +2832,7 @@ function pantallaConexiones({ proveedores, sueltas, enLasCopias = null, mcp = []
     : ''}` : '';
 
   const deApps = tarjetaDeLasAppsEnLasCopias(enLasCopias, { principal: !sueltas });
+  const losProyectos = deTusProyectos(deProyectos);
 
   if (!proveedores.length) {
     return `
@@ -2829,6 +2840,7 @@ function pantallaConexiones({ proveedores, sueltas, enLasCopias = null, mcp = []
       ${desordenadas}
       ${deApps}
       ${porMontar}
+      ${losProyectos}
       ${conectadasPorMcp(mcp, mcpNoLeido)}
       ${nada('Todavía no hay ninguna puesta en su sitio. Cuando le pidas al asistente que conecte tu correo, tu facturación o lo que uses, aparecerán aquí.')}
       ${boton({ etiqueta: 'Conectar algo nuevo', icono: '➕', principal: !sueltas && !enLasCopias, accion: CONECTAR_ALGO_NUEVO })}
@@ -2847,8 +2859,33 @@ function pantallaConexiones({ proveedores, sueltas, enLasCopias = null, mcp = []
       accion: { tipo: 'verConexion', proveedor: p.id },
     })).join('')}
     ${porMontar}
+    ${losProyectos}
     ${conectadasPorMcp(mcp, mcpNoLeido)}
   `;
+}
+
+// Las claves de cada proyecto (decisión 209): la zona de RSC que se lee y no se
+// toca. Sin círculo, porque no se prueban y el círculo dice «conecta» (208). Lo
+// que le falta a uno trae su botón (P1); el encargo lo arma la extensión, con
+// las reglas del proyecto, y la barra no escribe nada dentro.
+function deTusProyectos(deProyectos) {
+  const lista = Array.isArray(deProyectos) ? deProyectos : [];
+  if (!lista.length) return '';
+  return `
+    <hr class="separador">
+    <h2>De tus proyectos</h2>
+    <p class="detalle">Las claves que usa cada proyecto. Están en su carpeta, que es donde las lee, y ahí se quedan.</p>
+    ${lista.map((p) => `
+      <div class="conexion">
+        <p class="nombre">${texto(`«${p.nombre}»`)}</p>
+        <p class="pista">${texto(p.puestas ? plural(p.puestas, '1 clave puesta', '{n} claves puestas') : 'Ninguna clave puesta todavía')}${p.faltan && p.faltan.length ? ` · ${texto(plural(p.faltan.length, 'le falta 1', 'le faltan {n}'))}` : ''}</p>
+        ${p.faltan && p.faltan.length && p.prompt ? boton({
+    etiqueta: plural(p.faltan.length, 'Que me ayude a ponerla', 'Que me ayude a ponerlas'),
+    icono: '🔑',
+    pequeno: true,
+    accion: { tipo: 'pedir', prompt: p.prompt },
+  }) : ''}
+      </div>`).join('')}`;
 }
 
 // El círculo de una conexión (decisión 208): color y forma vienen de su

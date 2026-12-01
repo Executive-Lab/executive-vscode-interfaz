@@ -43,7 +43,11 @@ jerga por goteo.
 | una herramienta que se autentica con un fichero y no con claves | Con su fichero de acceso |
 | una clave exportada en el entorno del ordenador | Puesta en tu ordenador, fuera de esta carpeta |
 | un proveedor que se deduce de las claves sueltas y no tiene carpeta | Por montar |
-| decir que la barra se equivocó al repartir las claves, o que están bien donde están | Esto no está bien · «Esto lo saco del nombre de cada una, así que puedo equivocarme» |
+| decir que la barra se equivocó al repartir las claves (de otra herramienta, o de un proyecto) | Esto no está bien · «Esto lo saco del nombre de cada una, así que puedo equivocarme» |
+| decir que unas claves sueltas están bien donde están (decisión 209: se apunta en la carpeta, para todos, sin valores) | Déjalas donde están · «Lo apunto en la carpeta y no vuelvo a avisar de estas.» · si no se puede: «No he podido apuntarlo en la carpeta. Prueba otra vez, y si sigue igual pídeselo al asistente.» |
+| decir que el modo sencillo también deja a Claude en su vista enfocada (decisión 211: ajuste de usuario, vale para todas las ventanas; solo si estaba apagada o sin poner) | «Lo de Claude, en cambio, vale para todas tus ventanas: ya te enseña solo lo que le pides y lo que te contesta.», detrás de «Esta ventana ya está en vista sencilla. Las demás siguen igual.» |
+| una clave suelta que un proyecto ya tiene en su sitio (decisión 209), en la tarjeta de fuera de sitio | «{proyecto}» ya la tiene: esta es una copia · «{proyecto}» ya las tiene: estas {n} son copias |
+| las claves de cada proyecto, en Conexiones (tools) (decisión 209: se leen y no se tocan; sin círculo, porque no se prueban) | De tus proyectos · «Las claves que usa cada proyecto. Están en su carpeta, que es donde las lee, y ahí se quedan.» · «{proyecto}» · 1 clave puesta · {n} claves puestas · Ninguna clave puesta todavía · le falta 1 · le faltan {n} · Que me ayude a ponerla · Que me ayude a ponerlas |
 | una lista larga que no cabe | · Y 114 más. Las ordena todas de una vez (nunca esconderlas sin decir cuántas son) |
 | pedirle al asistente que audite la carpeta por un problema concreto | Resolver una incidencia |
 | el catálogo de habilidades de RSC | Habilidades (skills) · Sugerencias del catálogo (las que pegan con esta carpeta) · Resto del catálogo (plegado) |

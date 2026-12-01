@@ -259,5 +259,5 @@ const deAviso = (base, oscura) => paletaTonal(base, 0.12)(oscura ? 75 : 40);
 
 module.exports = {
   esColor, luz, contraste, mezclar, hastaQueSeLea, aHex, conAlfa, deAviso, VERDE, ROJO,
-  aOklab, deOklab, paletaTonal, esquemaMaterial,
+  aOklab, deOklab, paletaTonal, esquemaMaterial, cromaDe,
 };

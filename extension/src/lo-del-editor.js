@@ -89,4 +89,29 @@ function laFrase(puestas) {
   return frases.length ? frases.join(' ') : null;
 }
 
-module.exports = { carpetaDeUsuario, conQuienes, ponerLoQueFalta, laFrase };
+// Decisión 211. Al pulsar «Modo sencillo», la vista enfocada de Claude se pone
+// aunque la hubiera apagado: el clic es suyo y pide menos cosas técnicas. El
+// editor solo la admite en los ajustes de usuario (ámbito de programa en Claude
+// Code 2.1.332), así que vale para todas las ventanas, y se dice. «Ver el editor
+// completo» no la quita, por lo mismo. Sin Claude, nada.
+const VISTA_ENFOCADA = 'claudeCode.focusView';
+
+async function enfocarAClaude(salida) {
+  const claude = asistentes.ASISTENTES.find((a) => a.id === 'claude');
+  if (!claude || !asistentes.estaInstalado(claude)) return null;
+  const configuracion = vscode.workspace.getConfiguration();
+  const visto = configuracion.inspect(VISTA_ENFOCADA);
+  if (visto && visto.globalValue === true) return 'ya estaba';
+  try {
+    await configuracion.update(VISTA_ENFOCADA, true, vscode.ConfigurationTarget.Global);
+    return 'puesta';
+  } catch (error) {
+    if (salida) salida.appendLine(`[editor] ${VISTA_ENFOCADA}: ${error.message}`); // diccionario: interno
+    return null;
+  }
+}
+
+// Va detrás de «Las demás siguen igual»: lo de Claude es la excepción, y se dice.
+const FRASE_ENFOCADA = 'Lo de Claude, en cambio, vale para todas tus ventanas: ya te enseña solo lo que le pides y lo que te contesta.';
+
+module.exports = { carpetaDeUsuario, conQuienes, ponerLoQueFalta, laFrase, enfocarAClaude, FRASE_ENFOCADA };

@@ -10457,3 +10457,155 @@ estados, la propuesta de Jose más dos:
 
 El MCP se da por conectado porque está configurado y aprobado: la barra no puede probarlo. Si un
 servidor está puesto y no funciona, saldrá verde hasta que alguien lo note.
+
+## 209. Las claves, en las tres zonas de RSC
+
+**Fecha:** 30 de noviembre de 2026 · **Estado:** hecho en el código · **Cadena SDD en autopiloto** `claves-en-tres-zonas`
+
+Jose, con una captura: un arnés con forma de monorepo (`.rsc.json`, `01-TOOLS`, `02-DOCS` y un
+`03-PROJECTS/` con aplicaciones dentro). Una de ellas, con su `package.json` y su `.env`, lee un ajuste
+suyo, `<APP>_ODOO_ACCESO=write`, y en el `.env` de la raíz había una copia de esa línea. La barra decía
+*«Hay 1 clave fuera de sitio · <APP> — sin conexión todavía, por montar»*, y el encargo mandaba crear
+`01-TOOLS/<APP>` desde `_TEMPLATE`. Jose: *«los env que están dentro de proyectos sí están bien, no?»*,
+y después: *«tienes que seguir el esquema de RSC harness»*.
+
+**Lo que dice RSC** (`ericrisco/rsc-harness`, leído el 30-11): `01-TOOLS` es *«Operations, not
+runtime»*; lo de dentro de un proyecto se lee y nunca se mueve (regla fija 4 de `harness`); y *«No
+speculative tools»*: una herramienta solo existe si hay pruebas (regla fija 1). La barra se inventaba
+herramientas por el prefijo de cualquier `NOMBRE=valor`.
+
+### Lo que cambia
+
+1. **Tres zonas.** Herramientas (`01-TOOLS`), proyectos (se leen y no se tocan) y sueltas. Para las
+   claves, un proyecto es la raíz si es una aplicación (167), una carpeta de primer o segundo nivel con
+   su propio git (195) o con un manifiesto de `harness`. Lo último es nuevo: `03-PROJECTS/<app>/` sin
+   git propio. El apartado Proyectos (git, guardar, subir) sigue pidiendo git.
+2. **De quién es una suelta**, en este orden: la herramienta que la espera; el proyecto que la tiene
+   (es una **copia**); el catálogo de RSC (`providers.yaml` del arnés de la carpeta, o el que va dentro
+   de la barra); el prefijo de una herramienta que existe o de un proveedor del catálogo; el prefijo
+   seguido de algo que suena a credencial (`PEXELS_API_KEY`, la 104). Si no, **sin dueño**: se le
+   pregunta al asistente. Nunca «por montar».
+3. **Las copias** salen en la tarjeta (*«{proyecto}» ya la tiene: esta es una copia*), y el encargo pide
+   mirar qué la lee antes de quitarla, sin tocar la del proyecto.
+4. **«Déjalas donde están»**, en la tarjeta: apunta el fichero y los nombres (nunca valores) en
+   `01-TOOLS/claves-en-su-sitio.json`, que viaja con git, y la tarjeta deja de contarlas. Una clave nueva
+   en ese fichero sí vuelve a contar. Antes, «Esto no está bien» lo mandaba al registro de decisiones,
+   que la barra no lee, y volvía cada semana. «Esto no está bien» queda para el dueño equivocado.
+5. **«De tus proyectos»**, en Conexiones: por cada proyecto con claves o `.env.example`, cuántas tiene
+   puestas y cuántas le faltan (sin las `# opcional`, 208), con **Que me ayude a ponerla**: un encargo
+   que lee sus reglas primero, como los botones de Proyectos, y que no escribe nada dentro por su
+   cuenta. Sin círculo: no se prueban, y el círculo dice «conecta».
+
+### Lo que deja de pasar, a propósito
+
+`DRIVE_FOLDER_ID` suelto ya no sale «DRIVE, por montar»: es el id de una carpeta, no una credencial, y
+RSC no conoce un proveedor DRIVE. Sale sin dueño y se pregunta. Es la misma vara que ya usaban las
+ideas de la 152 para ofrecer «Conectar». Y la línea «Aquí ya había trabajo tuyo» no cuenta como claves
+sueltas lo que tiene prefijo y no es de nadie (`DEBUG_MODE`), igual que antes.
+
+### Lo que no cambia
+
+`paraProteger` (lo que no entra en una copia y se tapa) y `buscar()`: las sueltas siguen mirando la raíz
+y el primer nivel. Lo apuntado con «Déjalas donde están» se sigue protegiendo: sigue siendo una clave.
+
+### Cómo se sabe
+
+Cuatro pruebas nuevas en `humo.js`, calcadas de la captura, y dos antiguas puestas al día con su porqué.
+Spec, plan y verificación en `02-DOCS/wiki/sdd/` (`claves-en-tres-zonas`).
+
+## 210. La barra vuelve a la cuenta de Jose
+
+**Fecha:** 30 de noviembre de 2026 · **Estado:** hecho · **Vía rápida** `repo-en-minarkap`
+
+Jose: *«mueve el repo desde la org de Executive-Lab a mi cuenta personal minarkap»*. Trasladado ese día:
+`minarkap/executive-vscode-interfaz`, público, con sus releases, sus incidencias y sus PR abiertos.
+
+**Lo que se miró antes de moverlo, por lo que pasó en la 148** (un cambio de nombre dejó todas las
+barras sin ponerse al día):
+
+- Las barras ya puestas preguntan a `Executive-Lab/executive-vscode-interfaz`. GitHub contesta con un
+  **301** a las lecturas y con un **307** a los envíos, y el 307 conserva el envío y la clave: las
+  incidencias de «Algo va mal» siguen llegando. Comprobado ese día: la última release llega con su
+  paquete en `minarkap/…`, y un envío sin título llega al repositorio nuevo y GitHub lo rechaza por
+  el título (no se creó ninguna incidencia).
+- El paquete vale en las barras ya puestas: es el del repositorio de su release, y `minarkap` está en
+  `CUENTAS` desde el primer traslado (148).
+
+**Lo que cambia en la barra:** `REPO` pasa a `minarkap/executive-vscode-interfaz` y se suma a `SITIOS`,
+y los README enlazan ahí. Los nombres de antes se quedan en `SITIOS` por los enlaces guardados.
+
+**Lo que se pierde con el traslado:** el acceso de escritura de quien lo tenía por la organización. El
+repositorio es público, así que leer y bajar la barra sigue igual para todos.
+
+**Ojo:** si alguien crea en la organización un repositorio con el mismo nombre, la redirección de
+GitHub se rompe y las barras anteriores a la que lleve este cambio dejan de ponerse al día.
+
+## 211. El modo sencillo deja a Claude en su vista enfocada
+
+**30-11-2026.** Jose: «el modo sencillo debe poner lo de modo focus para que no aparezcan cosas
+técnicas». La 163 pone `claudeCode.focusView` una vez por ordenador, si falta. Si alguien la apaga,
+pulsar «Modo sencillo» no la devolvía.
+
+Ahora el clic en «Modo sencillo» (o el sí al montar) la pone a `true` si Claude está instalado,
+aunque estuviera apagada: el clic es suyo y pide justo eso. El editor solo la admite en los ajustes
+de usuario (ámbito de programa en Claude Code 2.1.332), así que vale para todas las ventanas, y el
+aviso lo dice. «Ver el editor completo» no la quita, porque cambiaría todas las ventanas. La vista
+sencilla de la carpeta sigue sin escribir nada en los de usuario: esto va aparte, en
+`lo-del-editor.js`, que ya escribe lo de Claude ahí.
+
+### Cómo se sabe
+
+Prueba «211: …» en `humo.js`: en rojo antes del código, en verde después.
+## 212. El instalador deja el modo sencillo de serie
+
+**01-12-2026.** Jose: «debe venir en modo sencillo por defecto el instalador. Es decir, que cuando instalas te deje el
+entorno en modo sencillo, y ya si quieres tú le das a ver el editor completo». Cambia la 187 para quien viene del
+instalador: allí la vista sencilla era una pregunta al montar.
+
+- **El instalador** pone `executiveLab.vistaSencilla: true` en los ajustes de usuario. El editor lo admite ahí (ámbito
+  de recurso). Toda carpeta que se abra sale en sencillo sin preguntar; «Ver el editor completo» escribe `false` en esa
+  carpeta y gana. Queda en la constancia: desinstalar lo quita si sigue como lo dejamos.
+- **También** `chat.disableAIFeatures: true`: fuera el chat de Copilot y lo de IA del editor. Con Claude o Codex al lado,
+  dos chats es no saber con cuál hablar. Un editor que no la conozca la ignora.
+- **Con la barra sola** nada cambia: sigue la pregunta de la 187. La barra no pone ninguna de las dos (decisiones 15 y 71).
+- **El modo sencillo suma seis ajustes**, pensados para quien no programa: los `.md` se abren ya leídos
+  (`workbench.editorAssociations`), el texto salta de línea (`editor.wordWrap`), se guarda solo (`files.autoSave`), una
+  carpeta por línea (`explorer.compactFolders: false`), más sangría en el árbol (`workbench.tree.indent: 16`) y sin la
+  pista de Copilot en el editor vacío (`workbench.editor.empty.hint`).
+
+Lo que se sabe y no se arregla: sin carpeta abierta el editor se ve entero, porque el modo sencillo vive en la carpeta. Y
+cada carpeta que se abra lleva el disfraz en su `.vscode/settings.json`.
+
+### Cómo se sabe
+
+Prueba «212: …» en `humo.js`: en rojo sin el código, en verde con él. `probar.sh` y `probar.ps1` miran las dos claves
+nuevas con su valor. La CI escribe en una carpeta de un VS Code de verdad cada ajuste del modo sencillo: si alguno no
+cupiera, falla.
+
+### Revisión (01-12-2026)
+
+El revisor encontró dos fallos y los reprodujo; arreglados:
+- **Solo la primera carpeta recibía el disfraz.** La versión del disfraz se contaba para todo el editor; con el
+  interruptor en los de usuario, la segunda carpeta decía «sencillo» con el editor entero. Ahora se cuenta por carpeta
+  (`workspaceState`) y la versión sube a 3, para que quien ya lo tenía reciba los seis ajustes nuevos.
+- **«Quitar de todo» se llevaba ajustes de usuario de la persona** (su guardado solo, su ajuste de línea…). Los seis
+  nuevos nunca se escribieron ahí, y ahí no se buscan.
+- Y sin carpeta, la barra ya no dice «sencillo».
+
+## 213. El alto contraste, a un clic al preparar la carpeta
+
+**Fecha:** 01-12-2026. **Pedido por:** Jose: «el tema de alto contraste como opción al preparar la carpeta, para quien
+lo prefiera pero que encaje con la marca de executive».
+
+- Un ajuste nuevo, `executiveLab.altoContraste`, por carpeta y apagado de fábrica.
+- Al preparar la carpeta, si está en vista sencilla, se pregunta **una vez**: «¿La prefieres en alto contraste?». Con
+  «No» no se escribe nada en la carpeta; solo se recuerda que ya se preguntó. Si la vista sencilla también se pregunta
+  (la barra sin instalador), el alto contraste va antes de ponerla, para que todo salga de una.
+- Es el alto contraste de VS Code, el de verdad, **del lado de la marca**: claro con Executive Lab (bordes negros y su
+  rojo), oscuro con una marca oscura. El acento de la marca va a bordes, botones, enlaces y cursor, oscurecido o
+  aclarado hasta 4,5:1. Los fondos suaves del modo sencillo no van: en alto contraste el fondo es blanco o negro.
+- Cambiarlo en los ajustes se nota sin reabrir. «Ver el editor completo» lo deja guardado para cuando vuelva;
+  «Quitar de todo» lo borra.
+- La barra ya se pintaba bien en alto contraste (`body.vscode-high-contrast` en `panel.css`): no cambia.
+
+**Revisión (01-12-2026).** Un revisor en frío no encontró bloqueantes y dejó dos arreglos, ya hechos. La prueba disparaba el cambio de tema a mano: ahora pasa por el aviso de cambio de ajustes de VS Code y comprueba que una ventana sin vista sencilla no recibe tema ni pierde sus colores. Y «Quitar de todo» ya no se lleva el alto contraste de los ajustes de usuario, porque la barra solo lo escribe en la carpeta. Quedan anotados dos detalles menores: una marca oscura con acento muy oscuro sale casi gris, y el botón no cambia al pasar el ratón.

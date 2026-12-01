@@ -36,6 +36,7 @@ timestamp: 2026-09-24T15:50:00Z
 | Verificación F8 · todo-cuadra | [sdd/verifications/todo-cuadra-F8-2026-09-26.md](sdd/verifications/todo-cuadra-F8-2026-09-26.md) |
 | Verificación del cierre · todo-cuadra | [sdd/verifications/todo-cuadra-2026-09-28.md](sdd/verifications/todo-cuadra-2026-09-28.md) |
 | Spec · credenciales que no son variables | [sdd/specs/credenciales-que-no-son-variables.md](sdd/specs/credenciales-que-no-son-variables.md) |
+| Spec · las claves, en las tres zonas de RSC | [sdd/specs/claves-en-tres-zonas.md](sdd/specs/claves-en-tres-zonas.md) |
 | Plan · credenciales que no son variables | [sdd/plans/credenciales-que-no-son-variables.md](sdd/plans/credenciales-que-no-son-variables.md) |
 | Verificación · la-foto-en-grande (vía rápida) | [sdd/verifications/la-foto-en-grande-2026-10-20.md](sdd/verifications/la-foto-en-grande-2026-10-20.md) |
 | Verificación · el-pie-y-la-foto (vía rápida) | [sdd/verifications/el-pie-y-la-foto-2026-10-20.md](sdd/verifications/el-pie-y-la-foto-2026-10-20.md) |

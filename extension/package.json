@@ -199,6 +199,12 @@
           "scope": "resource",
           "description": "Esconde las barras, las pestañas y los ficheros de esta carpeta y la deja con el aspecto de Executive Lab. Se enciende y se apaga por carpeta: las demás ventanas no se enteran."
         },
+        "executiveLab.altoContraste": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Con la vista sencilla, pone esta carpeta en alto contraste: letras y bordes más marcados, con el color de tu marca. Se elige por carpeta."
+        },
         "executiveLab.probarAntes": {
           "type": "boolean",
           "default": false,
