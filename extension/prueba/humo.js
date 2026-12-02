@@ -20971,43 +20971,57 @@ exec git "$@"
     }
   });
 
-  await comprobar('208: el círculo de cada conexión dice lo que se sabe de verdad, en seis estados', () => {
+  await comprobar('215: el círculo de cada conexión, en siete estados, con la leyenda de Jose', () => {
     // Jose, 30-11: «en n8n yo tenía mcp y api key. Si dejas api key vacía parece que
     // falta algo pero en realidad ya conecta». Una clave vacía ya no gana a la prueba.
+    // Jose, 02-12: el color dice si conecta (verde, naranja, rojo, gris) y la forma,
+    // si está todo (relleno) o falta algo (contorno). Vacío y sin probar, en gris.
     const { estado } = cargar('estado-de-conexion');
     const base = { etiqueta: 'n8n', faltan: 0, faltanOpcionales: 0, puestas: 2, conFichero: 0, fueraDeSitio: 0, aMedioHacer: false, pideFichero: false };
     const ok = { ok: true, cuando: 'hoy' };
+    const mal = { ok: false, mensaje: 'La clave no vale.' };
     const casos = [
+      // Gris contorno: está vacía, o el asistente la dejó a medio hacer.
       ['vacia', { ...base, puestas: 0, faltan: 2 }],
       ['vacia', { ...base, aMedioHacer: true }],
-      ['falla', { ...base, prueba: { ok: false, mensaje: 'La clave no vale.' } }],
-      ['falla', { ...base, puestas: 1, faltan: 1 }],
-      ['falla', { ...base, prueba: ok, caduca: { caducada: true, texto: 'caducó' } }],
+      // Gris relleno: tiene cosas y nadie la ha probado.
       ['sinProbar', { ...base }],
       ['sinProbar', { ...base, puestas: 1, faltanOpcionales: 1 }],
+      // Rojo relleno: está todo y no conecta: hay algo mal.
+      ['falla', { ...base, prueba: mal }],
+      ['falla', { ...base, prueba: ok, caduca: { caducada: true, texto: 'caducó' } }],
+      // Rojo contorno: no conecta y le falta algo (puede que por eso).
+      ['leFaltaYNoConecta', { ...base, puestas: 1, faltan: 1 }],
+      ['leFaltaYNoConecta', { ...base, puestas: 1, faltan: 1, prueba: mal }],
+      ['leFaltaYNoConecta', { ...base, puestas: 1, faltanOpcionales: 1, prueba: mal }],
+      ['leFaltaYNoConecta', { ...base, pideFichero: true }],
+      // Naranja: conecta, con un aviso.
       ['mirar', { ...base, prueba: { ...ok, puedeEscribir: true } }],
       ['mirar', { ...base, prueba: ok, caduca: { texto: 'caduca el viernes' } }],
       ['mirar', { ...base, prueba: ok, fueraDeSitio: 1 }],
-      // El caso de Jose: la prueba dice que conecta y una clave sigue vacía.
+      // Verde contorno: conecta, y falta algo o se puede añadir. El caso de Jose.
       ['leFalta', { ...base, puestas: 1, faltan: 1, prueba: ok }],
       ['leFalta', { ...base, puestas: 1, faltanOpcionales: 1, prueba: ok }],
+      // Verde relleno: conecta y está todo.
       ['entera', { ...base, prueba: ok }],
     ];
     for (const [quiero, p] of casos) assert.equal(estado(p).cual, quiero, `${JSON.stringify(p)} → ${estado(p).cual}, no ${quiero}`);
+    const leyenda = {
+      entera: 'verde-true', leFalta: 'verde-false', mirar: 'naranja-true',
+      leFaltaYNoConecta: 'rojo-false', falla: 'rojo-true', vacia: 'gris-false', sinProbar: 'gris-true',
+    };
+    for (const [cual, vista] of Object.entries(leyenda)) {
+      const e = casos.find(([q]) => q === cual);
+      const r = estado(e[1]);
+      assert.equal(`${r.color}-${r.relleno}`, vista, `${cual} se ve ${r.color}-${r.relleno}, no ${vista}`);
+    }
     // Por MCP: sin nada en el .env y conectada por un asistente, conecta; sin aprobar, no.
     const mcp = [{ nombre: 'n8n', herramienta: 'n8n' }];
     assert.equal(estado({ ...base, puestas: 0, faltan: 1 }, { servidores: mcp }).cual, 'leFalta', 'el MCP no cuenta como que conecta');
     assert.equal(estado({ ...base }, { servidores: mcp }).cual, 'entera');
     assert.equal(estado({ ...base, puestas: 0, faltan: 1 }, { servidores: [{ ...mcp[0], sinAprobar: true }] }).cual, 'vacia', 'un MCP sin aprobar cuenta como que conecta');
     assert.equal(estado({ ...base }, { servidores: [{ nombre: 'otro', herramienta: 'Holded' }] }).cual, 'sinProbar', 'el MCP de otra herramienta cuenta');
-    // Color y forma, distintos en los seis.
-    const vistas = new Set(['vacia', 'falla', 'sinProbar', 'mirar', 'leFalta', 'entera'].map((c) => {
-      const e = casos.find(([q]) => q === c);
-      const r = estado(e[1]);
-      return `${r.color}-${r.relleno}`;
-    }));
-    assert.equal(vistas.size, 6, 'dos estados se ven igual');
-    return `${casos.length + 4} casos`;
+    return `${casos.length + 4} casos, siete vistas`;
   });
 
   await comprobar('208: una clave con «opcional» en el .env.example no cuenta como que falta', () => {
