@@ -10665,3 +10665,27 @@ cambia.
 ### Cómo se sabe
 
 Prueba «215: …» en `humo.js`: veinte casos, y cada uno de los siete estados con su color y su forma.
+
+## 216. En modo sencillo se ven las pestañas
+
+**Fecha:** 2 de diciembre de 2026 · **Estado:** hecho en el código
+
+Jose: *«¿por qué no puedo abrir múltiples ventanas en Claude Code y/o Codex? Haz que pueda […] en el modo
+sencillo»*. «Conversación nueva» ya abría cada conversación en su pestaña, con Claude y con Codex (decisión 206).
+Pero el disfraz ponía `workbench.editor.showTabs` en `none`: la nueva tapaba a la anterior y no había forma de
+volver a ella. Sin la barra de pestañas tampoco salía el «+» de Claude, que vive ahí, y la barra mandaba
+pulsarlo.
+
+### Qué cambia
+
+- `showTabs` pasa a `multiple`: cada conversación y cada documento abierto tiene su pestaña, como en un
+  navegador. Se cambia de una a otra con un clic y se cierra con su ×.
+- El disfraz sube a la versión 4, así que una carpeta que ya estaba en modo sencillo recibe las pestañas al
+  abrirse, sin pulsar nada.
+- La descripción del ajuste ya no dice que esconde las pestañas.
+
+### Cómo se sabe
+
+Prueba «216: …» en `humo.js`: al encender el modo sencillo, las pestañas quedan a la vista; y una carpeta con
+las de la versión 3 escondidas las recibe al abrirse. Falla con el `none` y con la versión 3.
+

@@ -20971,6 +20971,31 @@ exec git "$@"
     }
   });
 
+  await comprobar('216: en modo sencillo se ven las pestañas, para tener varias conversaciones a la vez', async () => {
+    // Jose, 02-12: «¿por qué no puedo abrir múltiples ventanas en Claude Code y/o
+    // Codex? […] en el modo sencillo». Cada conversación nueva va en su pestaña
+    // (decisión 206), pero el disfraz escondía las pestañas: la nueva tapaba a la
+    // anterior, no había forma de volver, y el «+» de Claude, que vive en esa
+    // barra, tampoco salía.
+    const salida = vscode.window.createOutputChannel();
+    const antes = { ...vscode.registrado.ajustes.workspace };
+    vscode.registrado.ajustes.workspace = {};
+    await disfraz.volverAModoSencillo(contexto, salida);
+    assert.equal(vscode.registrado.ajustes.workspace['workbench.editor.showTabs'], 'multiple', 'al encenderlo, las pestañas se esconden');
+
+    // Una carpeta que ya estaba en sencillo, con las pestañas escondidas por la
+    // versión anterior del disfraz, las recibe al abrirse, sin pulsar nada.
+    vscode.registrado.ajustes.workspace['workbench.editor.showTabs'] = 'none';
+    const viejo = { version: 3, pendientes: [], quitado: false };
+    await contexto.globalState.update('disfraz', viejo);
+    if (contexto.workspaceState) await contexto.workspaceState.update('disfraz', { version: 3, pendientes: [] });
+    await disfraz.aplicar(contexto, salida);
+    assert.equal(vscode.registrado.ajustes.workspace['workbench.editor.showTabs'], 'multiple', 'la carpeta que ya estaba en sencillo se queda sin pestañas');
+
+    vscode.registrado.ajustes.workspace = antes;
+    return 'al encenderlo y al abrir una carpeta de antes';
+  });
+
   await comprobar('215: el círculo de cada conexión, en siete estados, con la leyenda de Jose', () => {
     // Jose, 30-11: «en n8n yo tenía mcp y api key. Si dejas api key vacía parece que
     // falta algo pero en realidad ya conecta». Una clave vacía ya no gana a la prueba.
