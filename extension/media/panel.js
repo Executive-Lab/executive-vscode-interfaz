@@ -2890,8 +2890,8 @@ function deTusProyectos(deProyectos) {
 
 // El círculo de una conexión (decisión 208): color y forma vienen de su
 // estado, que calcula la extensión con lo que se sabe de verdad (su prueba y el
-// MCP). Relleno o contorno dicen lo mismo que el color, para quien no distingue
-// el rojo del verde; la frase de al lado lo dice con palabras.
+// MCP). El color dice si conecta y la forma si está todo (decisión 215); la
+// frase de al lado lo dice con palabras, para quien no distingue el rojo del verde.
 function circuloDeConexion(estado) {
   if (!estado) return '';
   return `<span class="circulo ${atributo(estado.color)}${estado.relleno ? ' relleno' : ''}"></span>`;

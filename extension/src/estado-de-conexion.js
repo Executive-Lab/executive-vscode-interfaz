@@ -17,24 +17,29 @@
 //   3. Si no conecta: ¿falló, o no hay nada, o falta lo que hace falta, o
 //      simplemente no se ha probado?
 //
-// Seis estados, cada uno con su color y su forma (relleno o contorno). La
-// forma dice lo mismo que el color, para quien no distingue el rojo del verde,
-// y la frase de al lado lo dice con palabras.
+// Siete estados (decisión 215; Jose, 02-12-2026). El color dice si conecta:
+// verde sí, naranja sí pero con un aviso, rojo no, gris no se sabe. La forma
+// dice si está todo (relleno) o falta algo (contorno), y la frase de al lado
+// lo dice con palabras, para quien no distingue el rojo del verde.
 //
-//   vacia       rojo, contorno    no hay nada puesto, o está a medio hacer
-//   falla       rojo, relleno     hay cosas, pero no conecta
-//   sinProbar   gris, contorno    hay cosas, y nadie lo ha comprobado
-//   mirar       naranja, relleno  conecta, pero hay algo que mirar
-//   leFalta     verde, contorno   conecta, y queda algo por poner
-//   entera      verde, relleno    conecta, y está todo
+//   entera             verde, relleno    conecta, y está todo
+//   leFalta            verde, contorno   conecta, y falta algo o se puede añadir
+//   mirar              naranja, relleno  conecta, con un aviso: caduca, está fuera
+//                                        de sitio o tiene permisos para borrar
+//   falla              rojo, relleno     está todo y no conecta: hay algo mal
+//   leFaltaYNoConecta  rojo, contorno    no conecta y le falta algo (puede que
+//                                        por eso no conecte)
+//   sinProbar          gris, relleno     tiene cosas y nadie la ha probado
+//   vacia              gris, contorno    está vacía, o a medio hacer
 
 const ESTADOS = Object.freeze({
-  vacia: { color: 'rojo', relleno: false },
-  falla: { color: 'rojo', relleno: true },
-  sinProbar: { color: 'gris', relleno: false },
-  mirar: { color: 'naranja', relleno: true },
-  leFalta: { color: 'verde', relleno: false },
   entera: { color: 'verde', relleno: true },
+  leFalta: { color: 'verde', relleno: false },
+  mirar: { color: 'naranja', relleno: true },
+  falla: { color: 'rojo', relleno: true },
+  leFaltaYNoConecta: { color: 'rojo', relleno: false },
+  sinProbar: { color: 'gris', relleno: true },
+  vacia: { color: 'gris', relleno: false },
 });
 
 // Un servidor MCP que es esta conexión: se llama como ella (lo casa
@@ -58,12 +63,14 @@ function estado(p, { servidores = [] } = {}) {
     if ((prueba && prueba.ok && prueba.puedeEscribir) || p.caduca || p.fueraDeSitio) cual = 'mirar';
     else if (faltan || opcionales || sinFichero) cual = 'leFalta';
     else cual = 'entera';
-  } else if (caducada || (prueba && !prueba.ok)) {
-    cual = 'falla';
   } else if (p.aMedioHacer || !(p.puestas || p.conFichero || p.fueraDeSitio)) {
     cual = 'vacia';
+  } else if (caducada || (prueba && !prueba.ok)) {
+    // Probada y no conecta: con algo por poner, puede ser por eso; con todo, hay algo mal.
+    cual = faltan || opcionales || sinFichero ? 'leFaltaYNoConecta' : 'falla';
   } else if (faltan || sinFichero) {
-    cual = 'falla';
+    // Sin una clave que hace falta no puede conectar, aunque nadie lo haya probado.
+    cual = 'leFaltaYNoConecta';
   } else {
     cual = 'sinProbar';
   }

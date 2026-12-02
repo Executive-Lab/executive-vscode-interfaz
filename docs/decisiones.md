@@ -10637,3 +10637,31 @@ revocada, una caché sin dirección, un `.env` que no existe, un servidor que no
 
 Prueba «214: …» en `humo.js`, con cinco mutantes cazados: sin la guarda de confianza, sin el día de
 caducidad, sin los nombres, sin el guion del MCP y sin el «una vez por ventana».
+
+## 215. Los círculos de las conexiones: el color dice si conecta, la forma si está todo
+
+**Fecha:** 2 de diciembre de 2026 · **Estado:** hecho en el código
+
+Jose, al repasar la leyenda de la decisión 208: un rojo con contorno era «no hay nada puesto», y un gris
+con contorno, «sin probar». Mezclaba dos ideas en el mismo color. Su leyenda, tal cual:
+
+| Círculo | Qué dice |
+|---|---|
+| Verde relleno | Conecta y está todo |
+| Verde contorno | Conecta, pero falta algo o se puede añadir algo |
+| Naranja | Conecta, con un aviso: caduca, está fuera de sitio, puede cambiar y borrar |
+| Rojo contorno | No conecta y le falta algo (puede que por eso no conecte) |
+| Rojo relleno | Está todo y no conecta: hay algo mal, que es distinto |
+| Gris contorno | Está vacía, o a medio hacer |
+| Gris relleno | Tiene cosas y nadie la ha probado |
+
+### Qué cambia
+
+Un estado nuevo, `leFaltaYNoConecta`, para el rojo con contorno: probada y fallando con algo por poner, o
+sin probar y sin una clave que hace falta. `falla` queda para lo que tiene todo y no conecta. Lo vacío
+pasa de rojo a gris con contorno, y lo que tiene cosas sin probar, a gris relleno. Lo que conecta no
+cambia.
+
+### Cómo se sabe
+
+Prueba «215: …» en `humo.js`: veinte casos, y cada uno de los siete estados con su color y su forma.
