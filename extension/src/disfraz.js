@@ -27,7 +27,8 @@ const color = require('./color');
 
 const CLAVE_ESTADO = 'disfraz';
 // 3: los seis ajustes de la 212. Se cuenta por carpeta (decisión 212, revisión).
-const VERSION = 3;
+// 4: las pestañas, a la vista, para tener varias conversaciones (decisión 216).
+const VERSION = 4;
 
 // Estas no admiten ámbito de carpeta: VS Code las declara de ámbito de
 // programa, así que valen para todas las ventanas a la vez. **Las pone el

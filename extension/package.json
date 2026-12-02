@@ -3,7 +3,7 @@
   "displayName": "Executive Lab",
   "description": "Convierte VS Code en una sola pantalla sencilla para trabajar con un arnés de IA, sin ver ficheros, rutas ni terminales.",
   "publisher": "executivelab",
-  "version": "0.66.2",
+  "version": "0.66.3",
   "license": "MIT",
   "engines": {
     "vscode": "^1.98.0"
@@ -197,7 +197,7 @@
           "type": "boolean",
           "default": false,
           "scope": "resource",
-          "description": "Esconde las barras, las pestañas y los ficheros de esta carpeta y la deja con el aspecto de Executive Lab. Se enciende y se apaga por carpeta: las demás ventanas no se enteran."
+          "description": "Esconde las barras y los ficheros de esta carpeta y la deja con el aspecto de Executive Lab. Se enciende y se apaga por carpeta: las demás ventanas no se enteran."
         },
         "executiveLab.altoContraste": {
           "type": "boolean",

@@ -3,7 +3,7 @@
   "window.commandCenter": false,
   "workbench.activityBar.location": "hidden",
   "workbench.statusBar.visible": false,
-  "workbench.editor.showTabs": "none",
+  "workbench.editor.showTabs": "multiple",
   "workbench.startupEditor": "none",
   "workbench.layoutControl.enabled": false,
   "workbench.tips.enabled": false,
