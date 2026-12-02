@@ -147,8 +147,16 @@ function etiquetaDeProveedor(id, carpeta) {
 // valor va entre comillas, dentro no se toca nada.
 function leerEnv(fichero) {
   if (!fs.existsSync(fichero)) return new Map();
+  // Un .env que no se deja leer (de otro usuario del Mac, sin permisos) se lee
+  // vacío: reventar aquí dejaba el panel en los tres puntos (02-12-2026).
+  let contenido;
+  try {
+    contenido = fs.readFileSync(fichero, 'utf8');
+  } catch {
+    return new Map();
+  }
   const valores = new Map();
-  for (const linea of fs.readFileSync(fichero, 'utf8').split('\n')) {
+  for (const linea of contenido.split('\n')) {
     const limpia = linea.trim();
     if (!limpia || limpia.startsWith('#') || !limpia.includes('=')) continue;
 
@@ -653,6 +661,32 @@ function proveedores() {
   return fs.readdirSync(base, { withFileTypes: true })
     .filter((e) => e.isDirectory() && !e.name.startsWith('_') && !e.name.startsWith('.'))
     .map((e) => {
+      try {
+        return unProveedor(base, e);
+      } catch {
+        // Una carpeta que no se deja leer no tumba la lista entera (02-12-2026).
+        return {
+          id: e.name, etiqueta: e.name, faltan: 0, faltanOpcionales: 0, puestas: 0, fueraDeSitio: 0,
+          conFichero: 0, acceso: null, pideFichero: false, aMedioHacer: false, tienePrueba: false, cositas: 0,
+          sinPermiso: true,
+        };
+      }
+    })
+    .map((p) => ({ ...p, esConexion: p.sinPermiso || seguro(() => esUnaConexion(path.join(base, p.id), p), false) }))
+    .sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, 'es'));
+}
+
+function seguro(hacer, siFalla) {
+  try {
+    return hacer();
+  } catch {
+    return siFalla;
+  }
+}
+
+function unProveedor(base, e) {
+  {
+    {
       const carpeta = path.join(base, e.name);
       const esperadas = leerEnv(path.join(carpeta, '.env.example'));
       const puestas = leerEnv(path.join(carpeta, '.env'));
@@ -686,9 +720,8 @@ function proveedores() {
         tienePrueba: fs.readdirSync(carpeta).some((f) => f.startsWith('test_connection')),
         cositas: scripts(e.name).length,
       };
-    })
-    .map((p) => ({ ...p, esConexion: esUnaConexion(path.join(base, p.id), p) }))
-    .sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, 'es'));
+    }
+  }
 }
 
 // ── Qué carpeta de 01-TOOLS es una conexión (decisión 202) ─────────────────
