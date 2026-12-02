@@ -4314,6 +4314,18 @@ function atender(data) {
       // Con varios botones si es una pregunta o tiene más de una salida: git que no
       // se ha puesto se puede volver a intentar o seguir sin copias (decisión 165).
       aviso = { texto: data.texto, malo: data.malo, boton: data.boton, ...(Array.isArray(data.botones) && data.botones.length ? { botones: data.botones } : {}) };
+      // Sin estado todavía, la principal es la espera: un fallo del primer
+      // refresco dejaba los tres puntos para siempre (02-12-2026).
+      if (!estado) {
+        const loDicho = aviso.texto;
+        aviso = null;
+        return pintar(`
+          <p class="titulo">No he podido terminar de abrir</p>
+          <p>${texto(loDicho)}</p>
+          ${boton({ etiqueta: 'Volver a intentarlo', icono: '↻', principal: true, accion: { tipo: 'volver' } })}
+          ${boton({ etiqueta: 'Algo va mal', icono: '🆘', accion: { tipo: 'algoVaMal' } })}
+        `);
+      }
       return pintar(pantallaPrincipal());
     default:
       // Un mensaje que no conocemos no puede dejar la pantalla congelada: eso

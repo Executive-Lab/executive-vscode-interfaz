@@ -649,6 +649,39 @@ contraseña de entrar: es una llave aparte que se puede anular sin tocar la cuen
     return `${todos.length} botones, ninguno repetido`;
   });
 
+  await comprobar('una conexión que no se deja leer no deja la barra pensando (02-12-2026)', async () => {
+    // Jose abrió una carpeta de otro usuario del Mac (`/Users/Shared/…`): su
+    // `01-TOOLS/ODOO/.env` no se podía leer, `leerEnv` reventaba con EACCES y
+    // el error subía hasta la brújula. El panel se quedaba en los tres puntos
+    // para siempre. Una conexión ilegible es una conexión sin claves, no un fallo.
+    const fs2 = require('node:fs');
+    const carpeta = path.join(empresa, '01-TOOLS', 'SIN_PERMISO');
+    const cerrada = path.join(empresa, '01-TOOLS', 'CERRADA');
+    fs2.mkdirSync(carpeta, { recursive: true });
+    fs2.mkdirSync(cerrada, { recursive: true });
+    fs2.writeFileSync(path.join(carpeta, '.env.example'), 'SIN_PERMISO_KEY=\n');
+    fs2.writeFileSync(path.join(carpeta, '.env'), 'SIN_PERMISO_KEY=secreta\n');
+    fs2.writeFileSync(path.join(cerrada, '.env'), 'CERRADA_KEY=x\n');
+    fs2.chmodSync(path.join(carpeta, '.env'), 0o000);
+    fs2.chmodSync(cerrada, 0o000);
+    try {
+      assert.deepEqual([...conexiones.leerEnv(path.join(carpeta, '.env'))], [], 'un .env que no se deja leer se lee vacío');
+      const lista = conexiones.proveedores();
+      const suya = lista.find((p) => p.id === 'SIN_PERMISO');
+      assert.ok(suya, 'la conexión sigue saliendo');
+      assert.equal(suya.puestas, 0, 'sin poder leerla, no tiene claves puestas');
+      assert.ok(lista.find((p) => p.id === 'CERRADA'), 'y una carpeta cerrada entera tampoco tumba la lista');
+      const estado = await brujula.estado({ fresco: true });
+      assert.ok(estado, 'la brújula llega a responder');
+      return `${lista.length} conexiones, la brújula responde`;
+    } finally {
+      fs2.chmodSync(path.join(carpeta, '.env'), 0o600);
+      fs2.chmodSync(cerrada, 0o700);
+      fs2.rmSync(carpeta, { recursive: true, force: true });
+      fs2.rmSync(cerrada, { recursive: true, force: true });
+    }
+  });
+
   await comprobar('un .env se lee como lo escribe la gente, no como debería escribirlo', () => {
     // Salió probando con arneses nuevos. Dos formas se leían mal, y las dos
     // hacían que la barra se creyera cosas que no son:
@@ -10202,6 +10235,18 @@ exec git "$@"
     const huerfanos = [...manda].filter((t) => !sabe.has(t));
     assert.deepEqual(huerfanos, [], `la extensión manda mensajes que el panel no sabe pintar: ${huerfanos.join(', ')}`);
     return `${manda.size} mensajes, todos con pantalla`;
+  });
+
+  await comprobar('un fallo antes del primer estado no deja el panel en los tres puntos (02-12-2026)', () => {
+    // El refresco reventaba, la extensión mandaba el aviso, y el panel, sin
+    // estado todavía, volvía a pintar la espera: tres puntos para siempre.
+    const p = montarPanel();
+    p.mandar({ tipo: 'cargando' });
+    const html = p.mandar({ tipo: 'aviso', texto: 'Algo no ha ido bien. Pulsa «Algo va mal» y pásale el código a tu tutor.', malo: true });
+    assert.match(html, /Algo no ha ido bien/, 'se ve el aviso');
+    assert.match(html, /Algo va mal/, 'con su salida');
+    assert.match(html, /Volver a intentarlo/, 'y se puede volver a intentar');
+    return 'aviso con salida';
   });
 
   await comprobar('cada pantalla pinta algo con los datos de verdad', () => {
