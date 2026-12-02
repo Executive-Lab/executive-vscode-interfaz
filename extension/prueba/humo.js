@@ -662,8 +662,13 @@ contraseña de entrar: es una llave aparte que se puede anular sin tocar la cuen
     fs2.writeFileSync(path.join(carpeta, '.env.example'), 'SIN_PERMISO_KEY=\n');
     fs2.writeFileSync(path.join(carpeta, '.env'), 'SIN_PERMISO_KEY=secreta\n');
     fs2.writeFileSync(path.join(cerrada, '.env'), 'CERRADA_KEY=x\n');
-    fs2.chmodSync(path.join(carpeta, '.env'), 0o000);
-    fs2.chmodSync(cerrada, 0o000);
+    // Sin permisos de verdad: en Windows chmod no impide leer, así que la
+    // lectura se hace fallar igual que lo hace macOS, con EACCES.
+    const { readFileSync, readdirSync } = fs2;
+    const vetado = (ruta) => String(ruta) === path.join(carpeta, '.env') || String(ruta).startsWith(cerrada + path.sep) || String(ruta) === cerrada;
+    const sinPermiso = (ruta) => Object.assign(new Error(`EACCES: permission denied, open '${ruta}'`), { code: 'EACCES' });
+    fs2.readFileSync = function (ruta, ...resto) { if (vetado(ruta)) throw sinPermiso(ruta); return readFileSync.call(this, ruta, ...resto); };
+    fs2.readdirSync = function (ruta, ...resto) { if (vetado(ruta)) throw sinPermiso(ruta); return readdirSync.call(this, ruta, ...resto); };
     try {
       assert.deepEqual([...conexiones.leerEnv(path.join(carpeta, '.env'))], [], 'un .env que no se deja leer se lee vacío');
       const lista = conexiones.proveedores();
@@ -675,8 +680,8 @@ contraseña de entrar: es una llave aparte que se puede anular sin tocar la cuen
       assert.ok(estado, 'la brújula llega a responder');
       return `${lista.length} conexiones, la brújula responde`;
     } finally {
-      fs2.chmodSync(path.join(carpeta, '.env'), 0o600);
-      fs2.chmodSync(cerrada, 0o700);
+      fs2.readFileSync = readFileSync;
+      fs2.readdirSync = readdirSync;
       fs2.rmSync(carpeta, { recursive: true, force: true });
       fs2.rmSync(cerrada, { recursive: true, force: true });
     }
