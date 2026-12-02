@@ -26,7 +26,7 @@
 ;      una pared.
 
 #define Nombre "Executive Lab"
-#define Version "0.66.1"
+#define Version "0.66.2"
 
 [Setup]
 AppName={#Nombre}
